@@ -110,7 +110,7 @@ if (exercise == "fy2023") {
   plfs_s2_file <- "IND_%d_PLFS_v01_M_v01_A_s2s_PLFS_to_PLFS.dta"     # 2023 only, for the Stage 1 figures
   states_file  <- "States.xlsx"
 
-  nsim1 = 10
+  nsim1 = 100
   nsim2 = 0
 
   cpi21 = 1.158153                 # 2023-24 prices to 2021 PPP
