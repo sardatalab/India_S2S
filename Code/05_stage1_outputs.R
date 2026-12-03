@@ -203,7 +203,6 @@ ggsave(paste(run_path,
 
 
 ####Table 1####
-if (!is.null(coefs)) {   # NULL only when Stage 1 was resumed from a run that did not save them (03b)
 coefs_summary <- t(apply(coefs, 1, function(x) {
   c(
     mean = mean(x, na.rm = TRUE),
@@ -215,7 +214,6 @@ coefs_summary <- t(apply(coefs, 1, function(x) {
 write.csv(coefs_summary[-2,],paste(run_path,
        "/tables/table 1.csv",sep=""),
           row.names = TRUE)
-}
 
 ##############################
 #####Poverty calculations#####
