@@ -22,11 +22,13 @@ rm(list = ls())
 # 1. What to run
 #===============================================================================
 
-exercise <- "fy2022_backcast"   # fy2022_backcast: HCES 2022-23 anchor, backward to PLFS 2017-2021 (July 2025 note)
+exercise <- "cy2023_forward"   # fy2022_backcast: HCES 2022-23 anchor, backward to PLFS 2017-2021 (July 2025 note)
                                 # fy2023:          HCES 2023-24 anchor, PLFS 2023-24, Stage 1 only
                                 # cy2023_forward:  HCES calendar year 2023 anchor, forward to PLFS CY2024 and CY2025
 run_prep <- FALSE               # TRUE = rebuild the harmonized input files (Stata, prep/)
 run_s2s  <- TRUE                # TRUE = run Stage 1 and Stage 2 (R)
+resume_from <- "2026-11-29_1959_1000x100"   # "" = normal run. To resume a run that stopped after the Stage 1 simulations,
+                                # the name of its run folder, e.g. "2026-11-29_1959_1000x100" (same exercise and nsim)
 
 #===============================================================================
 # 2. Paths: one block per user, found by your Windows username
@@ -132,8 +134,8 @@ if (exercise == "cy2023_forward") {
   plfs_s2_file <- "IND_%d_PLFS_CY_s2s_PLFS_to_PLFS.dta"
   states_file  <- "States.xlsx"
 
-  nsim1 = 10                       # quick test; 1000 for the full run
-  nsim2 = 10                       # quick test; 100 for the full run
+  nsim1 = 1000                       # quick test; 1000 for the full run
+  nsim2 = 100                       # quick test; 100 for the full run
 
   cpi21 = 1.126928                 # CY2023 prices to 2021: cpi_master 181.7875 / 161.3125
                                    # (the same ratio gives FY2022 and FY2023 within 0.05% of PIP's cpi21)
@@ -171,7 +173,7 @@ code("01_setup.R")
 if (run_s2s) {
   #Stage 1: HCES -> PLFS (anchor year)
   code("02_stage1_clean.R")
-  code("03_stage1_simulation.R")
+  if (nzchar(resume_from)) code("03b_stage1_resume.R") else code("03_stage1_simulation.R")
   code("04_stage1_ensemble.R")
   code("05_stage1_outputs.R")
   #Stage 2: PLFS anchor year -> other PLFS rounds (not in fy2023)
