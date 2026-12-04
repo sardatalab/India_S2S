@@ -152,7 +152,8 @@ write.csv(summ, file.path(run_path, "tables", "convergence_summary.csv"), row.na
 pov <- subset(conv, measure != "gini")
 pov$line <- factor(pov$measure, levels = c("lic", "lmic", "umic"), labels = c("$3.00", "$4.20", "$8.30"))
 p <- ggplot(pov, aes(x = m, y = ratio, colour = line)) +
-  geom_hline(yintercept = c(0.5, 1), linetype = c("dotted", "dashed")) +
+  geom_hline(yintercept = 1, linetype = "dashed") +
+  geom_hline(yintercept = 0.5, linetype = "dotted") +
   geom_line() + geom_point() +
   scale_x_log10() +
   facet_wrap(~ paste0("Stage ", stage, ": ", year)) +
