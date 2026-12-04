@@ -133,8 +133,8 @@ if (exercise == "cy2023_forward") {
   plfs_s2_file <- "IND_%d_PLFS_CY_s2s_PLFS_to_PLFS.dta"
   states_file  <- "States.xlsx"
 
-  nsim1 = 50                       # timing test; 1000 for the full run
-  nsim2 = 50                       # timing test; 100 for the full run
+  nsim1 = 1000                       # timing test; 1000 for the full run
+  nsim2 = 100                       # timing test; 100 for the full run
 
   cpi21 = 1.126928                 # CY2023 prices to 2021: cpi_master 181.7875 / 161.3125
                                    # (the same ratio gives FY2022 and FY2023 within 0.05% of PIP's cpi21)
