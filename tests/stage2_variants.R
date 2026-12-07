@@ -33,6 +33,7 @@ repo      <- "C:/Users/wb587758/WBG_DEV/Github/India_S2S"
 stage1_run <- "P:/SARMD/SARDATABANK/S2S/IND/output/cy2023_forward/2026-12-04_1506_1000x100"
 review    <- "C:/Users/wb587758/OneDrive - WBG/IND/S2S/checks/tests"
 nsim_test <- 20
+run_only  <- c("V0a", "V1a", "V2a", "V3a", "V1b", "V2b", "V3b")   # the variants to run (all by default)
 variants  <- list(
   V0a = list(part = "a", dist = "Euclidean",   extra = character(0),            transfer = "ratio"),
   V1a = list(part = "a", dist = "Mahalanobis", extra = character(0),            transfer = "ratio"),
@@ -57,6 +58,7 @@ lines_pov <- c(lic = lic, lmic = lmic, umic = umic)
 rates <- function(w, wt) { k <- !is.na(w) & !is.na(wt)
   sapply(lines_pov, function(l) 100 * sum(wt[k] * (ppp(w[k]) < l)) / sum(wt[k])) }
 
+if (exists("run_only")) variants <- variants[names(variants) %in% run_only]
 for (v in names(variants)) {
   o <- variants[[v]]
   #--- settings of this variant
@@ -79,14 +81,21 @@ for (v in names(variants)) {
   #--- Stage 2
   code("06_stage2_clean.R")
   if (o$part == "a") {                                           # random halves: donors / imputed
+    # split within each donation cell (income group x state x household type x sector), so that every
+    # cell keeps donors; a cell with one household stays on the donor side
     set.seed(seed)
-    don_ids <- sample(plfs.don$hhid, floor(nrow(plfs.don) / 2))
-    s2_receiver_keep <- setdiff(plfs.don$hhid, don_ids)
+    cell <- interaction(plfs.don$flag6_income, plfs.don$state, plfs.don$hh_type, plfs.don$urban, drop = TRUE)
+    rec_ids <- unlist(lapply(split(plfs.don$hhid, cell), function(h) h[sample.int(length(h), floor(length(h) / 2))]))
+    s2_receiver_keep <- rec_ids
+    don_ids <- setdiff(plfs.don$hhid, rec_ids)
     truth <- plfs.don[plfs.don$hhid %in% s2_receiver_keep, c("hhid", "mpce_sp_def_ind", "consumption_pc_adj", "pop_wgt")]
     plfs.don <- plfs.don[plfs.don$hhid %in% don_ids, ]
   }
   ok <- tryCatch({ code("07_stage2_simulation.R"); code("08_stage2_ensemble.R"); TRUE },
-                 error = function(e) { message("Variant ", v, " FAILED: ", conditionMessage(e)); FALSE })
+                 error = function(e) {
+                   msg <- paste0("Variant ", v, " FAILED: ", conditionMessage(e), " | in: ",
+                                 paste(deparse(conditionCall(e)), collapse = " "))
+                   message(msg); cat(msg, file = run_log, sep = "\n", append = TRUE); FALSE })
 
   #--- summary of this variant
   if (ok) {
