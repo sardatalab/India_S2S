@@ -28,6 +28,7 @@ exercise <- "cy2023_forward"   # fy2022_backcast: HCES 2022-23 anchor, backward 
 run_prep <- FALSE               # TRUE = rebuild the harmonized input files (Stata, prep/)
 run_s2s  <- TRUE                # TRUE = run Stage 1 and Stage 2 (R)
 run_convergence <- TRUE         # TRUE = after the run, check how many simulations are enough (10_convergence.R)
+run_note_checks <- TRUE         # TRUE = after the run, the July 2025 note's other checks (11_note_checks.R)
 
 #===============================================================================
 # 2. Paths: one block per user, found by your Windows username
@@ -184,6 +185,8 @@ if (run_s2s) {
   }
   #Convergence: how many simulations are enough (Monte Carlo vs sampling error)
   if (run_convergence) code("10_convergence.R")
+  #Checks of the July 2025 note not covered by the figures (ratio by round, ensembles, MI intervals, trend direction...)
+  if (run_note_checks && length(stage2_years) > 0) code("11_note_checks.R")
 }
 
 #Close the logs
