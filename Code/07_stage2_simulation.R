@@ -4,6 +4,12 @@
 #number of simulations
 sim=nsim2
 
+#Test options (tests/stage2_variants.R). When not set, the baseline method is used.
+if (!exists("s2_dist"))     s2_dist     <- "Euclidean"   # distance of the nearest-neighbor search
+if (!exists("s2_transfer")) s2_transfer <- "ratio"       # "ratio": donor ratio x own abbreviated consumption;
+                                                         # "level": the donor's imputed consumption
+z.vars2 <- if (s2_transfer == "level") "mpce_sp_def_ind" else don.vars2
+
 set.seed(seed)
 
 #########################
@@ -17,6 +23,8 @@ plfs.rec=read_dta(file.path(harmonized_path, sprintf(plfs_s2_file, year)))
 plfs.rec$hidseq=seq(1:nrow(plfs.rec))
 plfs.rec=subset(plfs.rec,!is.na(consumption_pc_adj))
 plfs.rec=prep_plfs_s2(plfs.rec, year)   #variables of the Stage 2 models (06_stage2_clean.R)
+#Test option: impute only these households (the anchor-year hold-out half, tests/stage2_variants.R)
+if (exists("s2_receiver_keep") && length(s2_receiver_keep) > 0) plfs.rec <- subset(plfs.rec, hhid %in% s2_receiver_keep)
 
 # Missing values report
 missing_report.rec <- plfs.rec %>%
@@ -220,14 +228,14 @@ foreach (a = c(0,1)) %do% {  # 0: HHs with income information, 1 otherwise
     #Matching using lasso predictions and random nearest neighbor distance hot deck (D'Orazio, 2017)
     rnd.2 <- RANDwNND.hotdeck(data.rec=samp.btemp, data.don=samp.atemp,
                               match.vars=X.mtc2, don.class=group.v,
-                              dist.fun="Euclidean",
+                              dist.fun=s2_dist,
                               cut.don="min")
     
     #Create fused dataset
     fA.wrnd <- create.fused(data.rec=samp.btemp, data.don=samp.atemp,
                             mtc.ids=rnd.2$mtc.ids,
-                            z.vars=don.vars2) 
-    fA.wrnd$mpce_sp_def_ind = with(fA.wrnd,
+                            z.vars=z.vars2) 
+    if (s2_transfer == "ratio") fA.wrnd$mpce_sp_def_ind = with(fA.wrnd,
                                    ratio*consumption_pc_adj)
     fA.wrnd = fA.wrnd[,c("hhid","mpce_sp_def_ind")]
     names(fA.wrnd)[2]=paste("mpce_sp_def_ind_",j,sep="")
@@ -286,6 +294,7 @@ rm(year,df.match,df.pred,plfs.rec)
 #############
 #starting the 2nd year, we use the models previously trained###
 years=setdiff(stage2_years, train_year)
+if (length(years) > 0) {   # (none when Stage 2 has a single year, e.g. tests/stage2_variants.R)
 
 # parallel set
 cl <- makeCluster(length(years))
@@ -467,14 +476,14 @@ inc_vars = c("shr_regwages","shr_caswages","shr_selfinc",
         #Matching using lasso predictions and random nearest neighbor distance hot deck (D'Orazio, 2017)
         rnd.2 <- RANDwNND.hotdeck(data.rec=samp.btemp, data.don=samp.atemp,
                                   match.vars=X.mtc2, don.class=group.v,
-                                  dist.fun="Euclidean",
+                                  dist.fun=s2_dist,
                                   cut.don="min")
         
         #Create fused dataset 
         fA.wrnd <- create.fused(data.rec=samp.btemp, data.don=samp.atemp,
                                 mtc.ids=rnd.2$mtc.ids,
-                                z.vars=don.vars2) 
-        fA.wrnd$mpce_sp_def_ind = with(fA.wrnd,
+                                z.vars=z.vars2) 
+        if (s2_transfer == "ratio") fA.wrnd$mpce_sp_def_ind = with(fA.wrnd,
                                        ratio*consumption_pc_adj)
         fA.wrnd = fA.wrnd[,c("hhid","mpce_sp_def_ind")]
         names(fA.wrnd)[2]=paste("mpce_sp_def_ind_",j,sep="")
@@ -508,4 +517,5 @@ inc_vars = c("shr_regwages","shr_caswages","shr_selfinc",
     
 } #end year loop
 stopCluster(cl)
+}
 rm(years,df.match,df.pred,plfs.rec)

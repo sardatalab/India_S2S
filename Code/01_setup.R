@@ -21,6 +21,7 @@ for (d in c(s2s_root, inputs_path, harmonized_path)) {
 # Run folder: <output_path>/<exercise>/<date_time>_<nsim1>x<nsim2>/
 #===============================================================================
 run_name <- paste0(format(Sys.time(), "%Y-%m-%d_%H%M"), "_", nsim1, "x", nsim2)
+if (exists("run_label") && nzchar(run_label)) run_name <- paste0(run_name, "_", run_label)   # test runs (tests/)
 yy <- sprintf("%02d", anchor_year %% 100)   # two-digit anchor year in file names (Simulations22_..., Imputed_PLFS_22_...)
 run_path <- file.path(output_path, exercise, run_name)
 for (d in c("data", "models", "tables", "figures", "logs")) {
@@ -53,6 +54,7 @@ writeLines(c(
   paste("run_prep:   ", run_prep, "  run_s2s:", run_s2s),
   paste("simulations:", nsim1, "(stage 1),", nsim2, "(stage 2)"),
   paste("seed:       ", seed),
+  if (exists("run_label") && nzchar(run_label)) paste("test:       ", run_label, "-", test_note) else NULL,
   paste("R:          ", R.version.string)
 ), run_log)
 message("Run folder: ", run_path)
