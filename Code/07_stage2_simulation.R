@@ -226,9 +226,20 @@ foreach (a = c(0,1)) %do% {  # 0: HHs with income information, 1 otherwise
     row.names(samp.atemp)=as.character(seq(1:nrow(samp.atemp)))
     
     #Matching using lasso predictions and random nearest neighbor distance hot deck (D'Orazio, 2017)
+    #Test option s2_dist = "Scaled": Euclidean on the matching variables standardized with the
+    #donor mean and sd (Mahalanobis fails in small donation cells: singular covariance)
+    mvars <- X.mtc2
+    if (s2_dist == "Scaled") {
+      for (mv in X.mtc2) {
+        mu <- mean(samp.atemp[[mv]], na.rm = TRUE); sdv <- sd(samp.atemp[[mv]], na.rm = TRUE)
+        samp.atemp[[paste0(mv, "_z")]] <- (samp.atemp[[mv]] - mu) / sdv
+        samp.btemp[[paste0(mv, "_z")]] <- (samp.btemp[[mv]] - mu) / sdv
+      }
+      mvars <- paste0(X.mtc2, "_z")
+    }
     rnd.2 <- RANDwNND.hotdeck(data.rec=samp.btemp, data.don=samp.atemp,
-                              match.vars=X.mtc2, don.class=group.v,
-                              dist.fun=s2_dist,
+                              match.vars=mvars, don.class=group.v,
+                              dist.fun=if (s2_dist == "Scaled") "Euclidean" else s2_dist,
                               cut.don="min")
     
     #Create fused dataset
@@ -474,9 +485,20 @@ inc_vars = c("shr_regwages","shr_caswages","shr_selfinc",
         row.names(samp.atemp)=as.character(seq(1:nrow(samp.atemp)))
         
         #Matching using lasso predictions and random nearest neighbor distance hot deck (D'Orazio, 2017)
+        #Test option s2_dist = "Scaled": Euclidean on the matching variables standardized with the
+        #donor mean and sd (Mahalanobis fails in small donation cells: singular covariance)
+        mvars <- X.mtc2
+        if (s2_dist == "Scaled") {
+          for (mv in X.mtc2) {
+            mu <- mean(samp.atemp[[mv]], na.rm = TRUE); sdv <- sd(samp.atemp[[mv]], na.rm = TRUE)
+            samp.atemp[[paste0(mv, "_z")]] <- (samp.atemp[[mv]] - mu) / sdv
+            samp.btemp[[paste0(mv, "_z")]] <- (samp.btemp[[mv]] - mu) / sdv
+          }
+          mvars <- paste0(X.mtc2, "_z")
+        }
         rnd.2 <- RANDwNND.hotdeck(data.rec=samp.btemp, data.don=samp.atemp,
-                                  match.vars=X.mtc2, don.class=group.v,
-                                  dist.fun=s2_dist,
+                                  match.vars=mvars, don.class=group.v,
+                                  dist.fun=if (s2_dist == "Scaled") "Euclidean" else s2_dist,
                                   cut.don="min")
         
         #Create fused dataset 

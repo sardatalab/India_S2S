@@ -10,9 +10,9 @@
 ###   part b: 2024 and 2025, as in the baseline but with the variant (full donor).
 ###
 ###   V0  baseline matching: ymatch, hh_size, hhb_year; Euclidean; ratio x own abbreviated (part a only)
-###   V1  Mahalanobis distance, same variables (scale only)
-###   V2  Mahalanobis + log abbreviated consumption among the matching variables
-###   V3  as V2, but the donor's imputed consumption is transferred (level), not the ratio
+###   S1  standardized (scaled Euclidean) distance, same variables (scale only)
+###   S2  S1 + log abbreviated consumption among the matching variables
+###   S3  as S2, but the donor's imputed consumption is transferred (level), not the ratio
 ###
 ###   -> checks/tests/stage2_variants_summary.csv (one row per variant x year x line):
 ###      mean of the single-simulation rates, rate of the per-household median, Gini, and the
@@ -33,15 +33,17 @@ repo      <- "C:/Users/wb587758/WBG_DEV/Github/India_S2S"
 stage1_run <- "P:/SARMD/SARDATABANK/S2S/IND/output/cy2023_forward/2026-12-04_1506_1000x100"
 review    <- "C:/Users/wb587758/OneDrive - WBG/IND/S2S/checks/tests"
 nsim_test <- 20
-run_only  <- c("V0a", "V1a", "V2a", "V3a", "V1b", "V2b", "V3b")   # the variants to run (all by default)
+run_only  <- c("S1a", "S2a", "S3a", "S1b", "S2b", "S3b")   # the variants to run
+# V0a ran on 12-07 (batch 2). V1a-V3a used Mahalanobis and failed in small donation cells
+# (singular covariance); they are replaced by the S variants: Euclidean on standardized variables.
 variants  <- list(
-  V0a = list(part = "a", dist = "Euclidean",   extra = character(0),            transfer = "ratio"),
-  V1a = list(part = "a", dist = "Mahalanobis", extra = character(0),            transfer = "ratio"),
-  V2a = list(part = "a", dist = "Mahalanobis", extra = "log_consumption_pc_adj", transfer = "ratio"),
-  V3a = list(part = "a", dist = "Mahalanobis", extra = "log_consumption_pc_adj", transfer = "level"),
-  V1b = list(part = "b", dist = "Mahalanobis", extra = character(0),            transfer = "ratio"),
-  V2b = list(part = "b", dist = "Mahalanobis", extra = "log_consumption_pc_adj", transfer = "ratio"),
-  V3b = list(part = "b", dist = "Mahalanobis", extra = "log_consumption_pc_adj", transfer = "level")
+  V0a = list(part = "a", dist = "Euclidean", extra = character(0),            transfer = "ratio"),
+  S1a = list(part = "a", dist = "Scaled",    extra = character(0),            transfer = "ratio"),
+  S2a = list(part = "a", dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "ratio"),
+  S3a = list(part = "a", dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "level"),
+  S1b = list(part = "b", dist = "Scaled",    extra = character(0),            transfer = "ratio"),
+  S2b = list(part = "b", dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "ratio"),
+  S3b = list(part = "b", dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "level")
 )
 path <- repo
 code <- function(f) source(file.path(path, "Code", f), chdir = TRUE, encoding = "UTF-8")
