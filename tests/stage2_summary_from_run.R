@@ -1,16 +1,15 @@
 ### Summary rows of tests/stage2_variants.R for a part-b variant run that saved its Stage 2
 ### simulations (data/Simulations_model_match_<year>.rds) but stopped before its summary
 ### (e.g. S2b on 12-08: P: failed while 08 was writing). Nothing is re-simulated.
-### HOW TO RUN: fresh R session; set the two lines below; Source. A few minutes.
-
-salvage_run     <- "P:/SARMD/SARDATABANK/S2S/IND/output/cy2023_forward/2026-12-07_2120_1000x20_S2b"
-salvage_variant <- list(name = "S2b", dist = "Scaled", extra = "log_consumption_pc_adj", transfer = "ratio")
+### HOW TO RUN: fresh R session; set the two lines under "The run to summarise"; Source. A few minutes.
 
 src <- readLines("C:/Users/wb587758/WBG_DEV/Github/India_S2S/RUN_S2S.R")
 src <- sub('^exercise <- .*', 'exercise <- "cy2023_forward"', src)
-keep_run <- salvage_run; keep_var <- salvage_variant
 eval(parse(text = src[1:(grep("^find_repo", src) - 1)]))          # (clears the workspace)
-salvage_run <- keep_run; salvage_variant <- keep_var
+
+#--- The run to summarise (set these two lines)
+salvage_run     <- "P:/SARMD/SARDATABANK/S2S/IND/output/cy2023_forward/2026-12-07_2120_1000x20_S2b"
+salvage_variant <- list(name = "S2b", dist = "Scaled", extra = "log_consumption_pc_adj", transfer = "ratio")
 harmonized_path <- file.path(s2s_root, "harmonized", harmonized_folder)
 stage1_run   <- file.path(s2s_root, "output/cy2023_forward/2026-12-04_1506_1000x100")
 summary_file <- "C:/Users/wb587758/OneDrive - WBG/IND/S2S/checks/tests/stage2_variants_summary.csv"
