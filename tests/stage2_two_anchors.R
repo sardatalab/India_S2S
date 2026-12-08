@@ -18,7 +18,7 @@
 ### Diagnostic only: the baseline code path is unchanged when these options are not set.
 ### =============================================================================
 .dir      <- "backward"                                    # "forward" or "backward"
-.run_only <- c("V0a", "S2a", "S3a", "V0f", "S2f", "S3f")   # forward: only S3a, S3f are new (12-08)
+.run_only <- c("V0f", "S2f", "S3f")   # 12-08: backward part f again (parts a done); forward: S3a, S3f
 
 #--- Settings of the exercise (sections 1-3 of RUN_S2S.R, nothing is run). Names starting with a
 #    dot survive the rm(list = ls()) of RUN_S2S.R.

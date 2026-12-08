@@ -10,6 +10,29 @@ if (!exists("s2_transfer")) s2_transfer <- "ratio"       # "ratio": donor ratio 
                                                          # "level": the donor's imputed consumption
 z.vars2 <- if (s2_transfer == "level") "mpce_sp_def_ind" else don.vars2
 
+#Hot-deck matching within donation classes. Receivers in a class that has no donors (e.g. rural
+#Chandigarh when the donor round has no such households) are matched within their state, or in the
+#whole donor pool if their state has no donors. RANDwNND.hotdeck fails otherwise; when every class
+#has donors this is exactly the original call.
+match_hotdeck <- function(rec, don, mvars, group.v, dfun) {
+  kr <- as.character(interaction(rec[group.v], drop = TRUE))
+  kd <- unique(as.character(interaction(don[group.v], drop = TRUE)))
+  orphan <- !(kr %in% kd)
+  if (!any(orphan)) {
+    return(RANDwNND.hotdeck(data.rec = rec, data.don = don, match.vars = mvars, don.class = group.v,
+                            dist.fun = dfun, cut.don = "min")$mtc.ids)
+  }
+  m1 <- RANDwNND.hotdeck(data.rec = rec[!orphan, , drop = FALSE], data.don = don, match.vars = mvars,
+                         don.class = group.v, dist.fun = dfun, cut.don = "min")$mtc.ids
+  cls2 <- if (all(rec$state[orphan] %in% don$state)) "state" else NULL
+  m2 <- RANDwNND.hotdeck(data.rec = rec[orphan, , drop = FALSE], data.don = don, match.vars = mvars,
+                         don.class = cls2, dist.fun = dfun, cut.don = "min")$mtc.ids
+  message(sum(orphan), " receivers in donation classes without donors (", paste(unique(kr[orphan]), collapse = ", "),
+          "): matched ", if (is.null(cls2)) "in the whole donor pool" else "within their state")
+  m <- rbind(m1, m2)
+  m[order(match(m[, 1], rownames(rec))), , drop = FALSE]
+}
+
 set.seed(seed)
 
 #########################
@@ -237,10 +260,8 @@ foreach (a = c(0,1)) %do% {  # 0: HHs with income information, 1 otherwise
       }
       mvars <- paste0(X.mtc2, "_z")
     }
-    rnd.2 <- RANDwNND.hotdeck(data.rec=samp.btemp, data.don=samp.atemp,
-                              match.vars=mvars, don.class=group.v,
-                              dist.fun=if (s2_dist == "Scaled") "Euclidean" else s2_dist,
-                              cut.don="min")
+    rnd.2 <- list(mtc.ids = match_hotdeck(samp.btemp, samp.atemp, mvars, group.v,
+                                          if (s2_dist == "Scaled") "Euclidean" else s2_dist))
     
     #Create fused dataset
     fA.wrnd <- create.fused(data.rec=samp.btemp, data.don=samp.atemp,
@@ -496,10 +517,8 @@ inc_vars = c("shr_regwages","shr_caswages","shr_selfinc",
           }
           mvars <- paste0(X.mtc2, "_z")
         }
-        rnd.2 <- RANDwNND.hotdeck(data.rec=samp.btemp, data.don=samp.atemp,
-                                  match.vars=mvars, don.class=group.v,
-                                  dist.fun=if (s2_dist == "Scaled") "Euclidean" else s2_dist,
-                                  cut.don="min")
+        rnd.2 <- list(mtc.ids = match_hotdeck(samp.btemp, samp.atemp, mvars, group.v,
+                                              if (s2_dist == "Scaled") "Euclidean" else s2_dist))
         
         #Create fused dataset 
         fA.wrnd <- create.fused(data.rec=samp.btemp, data.don=samp.atemp,
