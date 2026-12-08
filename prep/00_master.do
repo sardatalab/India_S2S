@@ -48,7 +48,7 @@ glo rootsarlab "${rootdatalib}"
 *-------------------------------------------------------------------------------
 * 2. Exercise and test switch
 *-------------------------------------------------------------------------------
-local exercise "fy2022_backcast"   // fy2022_backcast | fy2023 | cy2023_forward | fy2022_t5 (test T5)
+local exercise "fy2022_backcast"   // fy2022_backcast | fy2023 | cy2023_forward | fy2022_t5, fy2023_t7 (tests)
 local test     1                   // 1 = write to harmonized\<FOLDER>_test\ (compare first with 99_compare.do)
                                    // 0 = write to harmonized\<FOLDER>\ (the folder RUN_S2S.R reads)
 local run_hces  1                   // 0 = skip the HCES step (its outputs must already be in the output folder)
@@ -91,6 +91,23 @@ else if "`exercise'" == "fy2022_t5" {
 	local test      0
 	local run_hces  0
 	local t5        1
+}
+else if "`exercise'" == "fy2023_t7" {
+	* Test T7 (tests/stage2_two_anchors.R, backward): PLFS 2022-23 Stage 2 file in the prices and
+	* spatial deflators of the FY2023 anchor, written to harmonized\FY2023_T7 (not read by RUN_S2S.R)
+	glo harm_folder "FY2023_T7"
+	glo anchor_cpi  186.7333
+	glo spdef_file  "Sp_deflators_HCES_23.dta"   // copied from harmonized\FY2023 below
+	local hces_raw  "${rootdatalib}\IND\IND_2023_HCES\IND_2023_HCES_v01_M\Data\Original"
+	local hces_lvl1 "level01_2023.dta"
+	local primus    "IND_PRIMUS_2023-24_v2.dta"
+	local plfs_years 2022
+	local plfs_dta_years
+	local s1_do     ""
+	local extra_inputs `""PLFS 22 23 new weights.dta""'   // as in fy2022_backcast (2022-23 weights)
+	local test      0
+	local run_hces  0
+	local t7        1
 }
 else if "`exercise'" == "fy2023" {
 	glo harm_folder "FY2023"
@@ -140,6 +157,7 @@ glo work       "${harmonized}\_work"            // intermediate files (survey le
 cap mkdir "${harmonized}"
 cap mkdir "${work}"
 if "`t5'" == "1" copy "${s2s_root}\harmonized\FY2022\Sp_deflators_HCES_22.dta" "${harmonized}\Sp_deflators_HCES_22.dta", replace
+if "`t7'" == "1" copy "${s2s_root}\harmonized\FY2023\Sp_deflators_HCES_23.dta" "${harmonized}\Sp_deflators_HCES_23.dta", replace
 
 cap program drop need_dir
 program define need_dir
