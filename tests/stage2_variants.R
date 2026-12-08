@@ -33,7 +33,8 @@ repo      <- "C:/Users/wb587758/WBG_DEV/Github/India_S2S"
 stage1_run <- "P:/SARMD/SARDATABANK/S2S/IND/output/cy2023_forward/2026-12-04_1506_1000x100"
 review    <- "C:/Users/wb587758/OneDrive - WBG/IND/S2S/checks/tests"
 nsim_test <- 20
-run_only  <- c("S1a", "S2a", "S3a", "S1b", "S2b", "S3b")   # the variants to run
+output_root <- "C:/Users/wb587758/S2S_runs"        # test runs are written to the laptop (P: write errors); inputs still read from P:
+run_only  <- c("S3a")   # the variants to run (12-08: S3a again, after a P: write error)
 # V0a ran on 12-07 (batch 2). V1a-V3a used Mahalanobis and failed in small donation cells
 # (singular covariance); they are replaced by the S variants: Euclidean on standardized variables.
 variants  <- list(
@@ -99,8 +100,8 @@ for (v in names(variants)) {
                                  paste(deparse(conditionCall(e)), collapse = " "))
                    message(msg); cat(msg, file = run_log, sep = "\n", append = TRUE); FALSE })
 
-  #--- summary of this variant
-  if (ok) {
+  #--- summary of this variant (an error here, e.g. a drive error, does not stop the batch)
+  if (ok) try({
     for (y in stage2_years) {
       s <- readRDS(file.path(run_path, "data", paste0("Simulations_model_", use_mod, "_", y, ".rds")))
       if (o$part == "a") {
@@ -141,12 +142,12 @@ for (v in names(variants)) {
                   col.names = !file.exists(summary_file), append = file.exists(summary_file))
       print(row[, c("variant", "year", "line", "mean_single_sim", "median_vector", "benchmark")])
     }
-  }
-  cat(paste("finished:   ", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), if (ok) "" else "(FAILED)"),
-      file = run_log, sep = "\n", append = TRUE)
-  sink(); close(console_log)
-  file.copy(file.path(run_path, c("tables", "logs", "run_log.txt")), {
-    dd <- file.path(review, basename(run_path)); dir.create(dd, showWarnings = FALSE); dd }, recursive = TRUE)
+  })
+  try(cat(paste("finished:   ", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), if (ok) "" else "(FAILED)"),
+      file = run_log, sep = "\n", append = TRUE))
+  while (sink.number() > 0) sink(); try(close(console_log), silent = TRUE)
+  try(file.copy(file.path(run_path, c("tables", "logs", "run_log.txt")), {
+    dd <- file.path(review, basename(run_path)); dir.create(dd, showWarnings = FALSE); dd }, recursive = TRUE))
   rm(list = intersect(ls(), c("plfs.don", "truth", "s2_receiver_keep", "pov_results")))
 }
 message("Stage 2 tests done: ", summary_file)

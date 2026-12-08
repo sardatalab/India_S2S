@@ -13,6 +13,7 @@ if (!exists("path") || !exists("exercise") || !exists("s2s_root")) {
 inputs_path     <- file.path(s2s_root, "inputs")                          # external inputs
 harmonized_path <- file.path(s2s_root, "harmonized", harmonized_folder)   # harmonized files of this exercise
 output_path     <- file.path(s2s_root, "output")                          # runs
+if (exists("output_root") && nzchar(output_root)) output_path <- output_root   # optional: runs on a local disk (tests/)
 for (d in c(s2s_root, inputs_path, harmonized_path)) {
   if (!dir.exists(d)) stop("Folder not found: ", d, " (check s2s_root in section 2 of RUN_S2S.R)")
 }
