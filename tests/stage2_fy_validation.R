@@ -13,7 +13,8 @@
 ###   The change 2022 -> 2023 like for like = part f minus part a, against the truth's change.
 ###
 ###   -> checks/tests/stage2_fy_validation_summary.csv
-### HOW TO RUN: a fresh R session, then Source. ~4-5 h. Runs are written to the laptop.
+### HOW TO RUN: first prep/00_master.do with exercise fy2022_t5 (Stata, minutes: builds the PLFS 2023-24
+### file in 2022-23 prices); then a fresh R session and Source this file. ~4-5 h, written to the laptop.
 ### Diagnostic only: the baseline code path is unchanged when these options are not set.
 ### =============================================================================
 
@@ -45,9 +46,16 @@ summary_file <- file.path(review, "stage2_fy_validation_summary.csv")
 
 # The PLFS 2023-24 Stage 2 file in 2022-23 prices (FY2022 folder, built with the FY2022 anchor CPI
 # and spatial deflators)
-f23 <- file.path(s2s_root, "harmonized", harmonized_folder, sprintf(plfs_s2_file, 2023))
-f22 <- file.path(s2s_root, "harmonized", harmonized_folder, sprintf(plfs_s2_file, 2022))
-if (!file.exists(f23)) stop("Not found: ", f23, " (the PLFS 2023-24 Stage 2 file in 2022 prices)")
+# built by prep/00_master.do with exercise fy2022_t5 (in harmonized\FY2022_T5). The inputs of
+# these runs are copied once to a local folder: the 2022-23 files of FY2022 plus this file.
+src23 <- file.path(s2s_root, "harmonized", "FY2022_T5", sprintf(plfs_s2_file, 2023))
+if (!file.exists(src23)) stop("Not found: ", src23, " (run prep/00_master.do with exercise fy2022_t5 first)")
+t5_harm <- file.path(output_root, "harmonized_T5")
+dir.create(t5_harm, recursive = TRUE, showWarnings = FALSE)
+for (f in c(file.path(s2s_root, "harmonized", harmonized_folder, c(sprintf(plfs_s2_file, 2022), hces_file)), src23))
+  if (!file.exists(file.path(t5_harm, basename(f)))) file.copy(f, t5_harm)
+f23 <- file.path(t5_harm, sprintf(plfs_s2_file, 2023))
+f22 <- file.path(t5_harm, sprintf(plfs_s2_file, 2022))
 p22 <- haven::read_dta(f22); p23 <- haven::read_dta(f23)
 w22 <- p22$weight * p22$hh_size; w23 <- p23$weight * p23$hh_size
 message("PLFS 2023-24 file: ", nrow(p23), " households; mean abbreviated consumption 2023/2022 = ",
@@ -93,6 +101,7 @@ for (v in names(variants)) {
 
   #--- run folder, logs, packages (01), and the Stage 1 of the baseline
   code("01_setup.R")
+  harmonized_path <- t5_harm                                     # the local copies (see above)
   file.copy(file.path(stage1_run, "data", paste0("Imputed_PLFS_", yy, "_match.dta")), file.path(run_path, "data"))
   compute_r_squared <- function(actual, predicted) {          # as in 03_stage1_simulation.R
     1 - sum((actual - predicted)^2) / sum((actual - mean(actual))^2)
