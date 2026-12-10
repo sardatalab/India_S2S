@@ -17,8 +17,8 @@
 ### HOW TO RUN: set .dir and .run_only on the first lines, fresh R session, Source. ~1-1.5 h per variant run.
 ### Diagnostic only: the baseline code path is unchanged when these options are not set.
 ### =============================================================================
-.dir      <- "backward"                                    # "forward" or "backward"
-.run_only <- c("V0f", "S2f", "S3f")   # 12-08: backward part f again (parts a done); forward: S3a, S3f
+.dir      <- "forward"                                    # "forward" or "backward"
+.run_only <- c("S3a", "S3f")   # 12-08: backward part f again (parts a done); forward: S3a, S3f
 
 #--- Settings of the exercise (sections 1-3 of RUN_S2S.R, nothing is run). Names starting with a
 #    dot survive the rm(list = ls()) of RUN_S2S.R.

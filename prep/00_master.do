@@ -48,7 +48,7 @@ glo rootsarlab "${rootdatalib}"
 *-------------------------------------------------------------------------------
 * 2. Exercise and test switch
 *-------------------------------------------------------------------------------
-local exercise "fy2022_backcast"   // fy2022_backcast | fy2023 | cy2023_forward | fy2022_t5, fy2023_t7 (tests)
+local exercise "fy2022_backcast"   // fy2022_backcast | fy2023 | cy2023_forward | fy2022_t5, fy2023_t7, fy2023_backcast (tests)
 local test     1                   // 1 = write to harmonized\<FOLDER>_test\ (compare first with 99_compare.do)
                                    // 0 = write to harmonized\<FOLDER>\ (the folder RUN_S2S.R reads)
 local run_hces  1                   // 0 = skip the HCES step (its outputs must already be in the output folder)
@@ -109,6 +109,24 @@ else if "`exercise'" == "fy2023_t7" {
 	local run_hces  0
 	local t7        1
 }
+else if "`exercise'" == "fy2023_backcast" {
+	* Test T8 (tests/stage2_backcast_fy2023.R): PLFS 2017-18 ... 2022-23 Stage 2 files in the prices and
+	* spatial deflators of the FY2023 anchor, so the backcast can run from HCES 2023-24 without using
+	* HCES 2022-23. Written to harmonized\FY2023_BC (not read by RUN_S2S.R)
+	glo harm_folder "FY2023_BC"
+	glo anchor_cpi  186.7333
+	glo spdef_file  "Sp_deflators_HCES_23.dta"   // copied from harmonized\FY2023 below
+	local hces_raw  "${rootdatalib}\IND\IND_2023_HCES\IND_2023_HCES_v01_M\Data\Original"
+	local hces_lvl1 "level01_2023.dta"
+	local primus    "IND_PRIMUS_2023-24_v2.dta"
+	local plfs_years 2017 2018 2019 2020 2021 2022
+	local plfs_dta_years 2020 2021               // as in fy2022_backcast
+	local s1_do     ""
+	local extra_inputs `""PLFS 22 23 new weights.dta""'   // as in fy2022_backcast (2022-23 weights)
+	local test      0
+	local run_hces  0
+	local t8        1
+}
 else if "`exercise'" == "fy2023" {
 	glo harm_folder "FY2023"
 	glo anchor_cpi  186.7333                    // average CPI over the HCES 2023-24 months (Aug 2023 - Jul 2024)
@@ -158,6 +176,7 @@ cap mkdir "${harmonized}"
 cap mkdir "${work}"
 if "`t5'" == "1" copy "${s2s_root}\harmonized\FY2022\Sp_deflators_HCES_22.dta" "${harmonized}\Sp_deflators_HCES_22.dta", replace
 if "`t7'" == "1" copy "${s2s_root}\harmonized\FY2023\Sp_deflators_HCES_23.dta" "${harmonized}\Sp_deflators_HCES_23.dta", replace
+if "`t8'" == "1" copy "${s2s_root}\harmonized\FY2023\Sp_deflators_HCES_23.dta" "${harmonized}\Sp_deflators_HCES_23.dta", replace
 
 cap program drop need_dir
 program define need_dir
