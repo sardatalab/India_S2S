@@ -3,6 +3,9 @@
 ### Stage 2 runs from the FY2023 Stage 1 (no new Stage 1) to PLFS 2017-18 ... 2022-23, with
 ###   V0  published matching (ymatch, hh_size, hhb_year; Euclidean; ratio)
 ###   S3  scaled distance + log abbreviated consumption; the donor's level is transferred
+###   S4  the Bhutan method (Option D of the Bhutan S2S), Code/07_stage2_btn.R: Mahalanobis on log
+###       abbreviated consumption (clipped to the donor range), household size and head's age, within
+###       state x urban; 90% donor samples; the donor's ratio x own abbreviated consumption
 ### and each year is compared with PLFS-only: endogenous lines fixed on PLFS 2023-24 so that its
 ### rates equal the HCES 2023-24 rates, then applied to each year's abbreviated consumption.
 ### The question: does S3 have the same slope as PLFS-only over six years? (S3 moved much less than
@@ -14,7 +17,7 @@
 ### HOW TO RUN: set .run_only on the first line, fresh R session, Source.
 ### Diagnostic only: the baseline code path is unchanged when these options are not set.
 ### =============================================================================
-.run_only <- c("V0", "S3")
+.run_only <- c("V0", "S3", "S4")
 
 #--- Settings of the fy2023 exercise (sections 1-3 of RUN_S2S.R, nothing is run). Names starting
 #    with a dot survive the rm(list = ls()) of RUN_S2S.R.
@@ -33,7 +36,8 @@ nsim_test   <- 20
 output_root <- "C:/Users/wb587758/S2S_runs"        # runs are written to the laptop; inputs read from P:
 variants <- list(
   V0 = list(dist = "Euclidean", extra = character(0),            transfer = "ratio"),
-  S3 = list(dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "level")
+  S3 = list(dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "level"),
+  S4 = list(dist = "Mahalanobis", extra = character(0),          transfer = "ratio", method = "btn")
 )
 variants <- variants[names(variants) %in% .run_only]
 names(variants) <- paste0("BC_", names(variants))
@@ -86,7 +90,8 @@ for (v in names(variants)) {
   o <- variants[[v]]
   #--- settings of this variant
   run_label <- v
-  test_note <- paste0("T8 backcast from FY2023; dist ", o$dist, "; match ", paste(c(X.mtc2_base, o$extra), collapse = ","),
+  btn <- identical(o$method, "btn")
+  test_note <- if (btn) paste0("T8 backcast from FY2023; Bhutan Opt D (Code/07_stage2_btn.R); Stage 1 from ", basename(run23)) else paste0("T8 backcast from FY2023; dist ", o$dist, "; match ", paste(c(X.mtc2_base, o$extra), collapse = ","),
                       "; transfer ", o$transfer, "; Stage 1 from ", basename(run23))
   nsim2 <- nsim_test
   s2_dist <- o$dist; s2_transfer <- o$transfer; X.mtc2 <- c(X.mtc2_base, o$extra)
@@ -104,7 +109,7 @@ for (v in names(variants)) {
 
   #--- Stage 2
   code("06_stage2_clean.R")
-  ok <- tryCatch({ code("07_stage2_simulation.R"); code("08_stage2_ensemble.R"); TRUE },
+  ok <- tryCatch({ code(if (btn) "07_stage2_btn.R" else "07_stage2_simulation.R"); code("08_stage2_ensemble.R"); TRUE },
                  error = function(e) {
                    msg <- paste0("Variant ", v, " FAILED: ", conditionMessage(e), " | in: ",
                                  paste(deparse(conditionCall(e)), collapse = " "))
