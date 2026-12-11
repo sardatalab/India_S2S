@@ -19,14 +19,32 @@
 ###     abbreviated consumption, so all households go through this step.
 ###   - If the Mahalanobis covariance of a cell is singular (very small cells), that cell is matched
 ###     with Euclidean distance on variables standardized with the donor sample's mean and sd.
+### Option s2_btn_match (set by the test drivers):
+###   "level" (default, S4): match on log abbreviated consumption, as Bhutan
+###   "rank"  (S5): match on the household's weighted percentile of abbreviated consumption within its
+###           year and state x urban cell (donors: within the simulation's donor sample). The receiver
+###           still gets the donor's ratio x its own abbreviated consumption, so how much each point of
+###           the distribution moved between years passes through one for one (the note's ratio
+###           assumption), while the donor's ratio comes from the same point of the distribution.
+### Test option s2_receiver_keep (anchor-year hold-out, tests/stage2_two_anchors.R part a) is honoured.
 ### Output: <run_path>/data/Simulations_model_match_<year>.rds, the same format as 07 (read by 08).
 
 sim <- nsim2
 btn_n.a  <- 0.9                                       # Bhutan's n.a (India uses 0.8)
-btn_vars <- c("log_abbr_btn", "hh_size", "hhb_year_btn")
+if (!exists("s2_btn_match")) s2_btn_match <- "level"
+btn_vars <- c(if (s2_btn_match == "rank") "pct_abbr_btn" else "log_abbr_btn", "hh_size", "hhb_year_btn")
+# weighted mid-rank percentile of x within groups g (weights w)
+wpct <- function(x, w, g) {
+  p <- numeric(length(x))
+  for (idx in split(seq_along(x), g)) {
+    o <- idx[order(x[idx])]; cw <- cumsum(w[o])
+    p[o] <- (cw - w[o] / 2) / sum(w[o])
+  }
+  p
+}
 
 don0 <- as.data.frame(plfs.don)
-don0 <- don0[is.finite(don0$ratio) & !is.na(don0$consumption_pc_adj) & !is.na(don0$hh_head_age), ]
+don0 <- don0[is.finite(don0$ratio) & !is.na(don0$consumption_pc_adj) & !is.na(don0$hh_head_age) & !is.na(don0$weight) & !is.na(don0$hh_size), ]
 don0$hhb_year_btn <- 2025 - don0$hh_head_age
 don0$log_abbr_btn <- log(don0$consumption_pc_adj + 1)
 code_chr <- function(x) as.character(as.numeric(as.character(haven::zap_labels(x))))   # "4" for state 4, whatever the type
@@ -47,9 +65,12 @@ match_cell <- function(rec, don) {
 
 for (year in stage2_years) {
   rec0 <- read_dta(file.path(harmonized_path, sprintf(plfs_s2_file, year)))
-  rec0 <- as.data.frame(subset(rec0, !is.na(consumption_pc_adj) & !is.na(hh_head_age)))
+  # as in 07 (na.omit of the receiver data): households with a missing weight or size are not imputed
+  rec0 <- as.data.frame(subset(rec0, !is.na(consumption_pc_adj) & !is.na(hh_head_age) & !is.na(weight) & !is.na(hh_size)))
   rec0$hhb_year_btn <- 2025 - rec0$hh_head_age
   rec0$state <- code_chr(rec0$state); rec0$urban <- code_chr(rec0$urban)
+  if (exists("s2_receiver_keep") && length(s2_receiver_keep) > 0) rec0 <- rec0[rec0$hhid %in% s2_receiver_keep, ]
+  rec0$pct_abbr_btn <- wpct(rec0$consumption_pc_adj, rec0$weight * rec0$hh_size, paste(rec0$state, rec0$urban))
   rownames(rec0) <- paste0("r", seq_len(nrow(rec0)))
   simcons <- data.frame(hhid = rec0$hhid)
   n_clip <- n_orphan <- n_fallback <- 0
@@ -59,6 +80,7 @@ for (year in stage2_years) {
     message("[Stage 2, Bhutan Opt D] Year ", year, " simulation ", j, " of ", sim)
     train <- don0 |> group_by(state) |> sample_frac(btn_n.a) |> ungroup() |> as.data.frame()
     rownames(train) <- paste0("d", seq_len(nrow(train)))
+    train$pct_abbr_btn <- wpct(train$consumption_pc_adj, train$weight * train$hh_size, paste(train$state, train$urban))
     don_range <- range(train$log_abbr_btn)
     recv <- rec0
     lraw <- log(recv$consumption_pc_adj + 1)
@@ -89,7 +111,7 @@ for (year in stage2_years) {
     rm(train, recv, fused, col, mtc, ids)
   }
   saveRDS(simcons, file.path(run_path, "data", paste0("Simulations_model_match_", year, ".rds")))
-  note <- sprintf("Bhutan Opt D, %d: per simulation, on average %.1f receivers clipped, %.1f in cells without donors (matched within state), %.1f in cells matched with the Euclidean fallback",
+  note <- sprintf(paste0("Bhutan Opt D (match on ", s2_btn_match, "), %d: per simulation, on average %.1f receivers clipped, %.1f in cells without donors (matched within state), %.1f in cells matched with the Euclidean fallback"),
                   year, n_clip / sim, n_orphan / sim, n_fallback / sim)
   message(note); cat(note, file = run_log, sep = "\n", append = TRUE)
   rm(rec0, simcons)

@@ -10,15 +10,16 @@
 ###   .dir = "forward":  FY2022 anchor -> PLFS 2023-24 (needs prep exercise fy2022_t5)
 ###   .dir = "backward": FY2023 anchor -> PLFS 2022-23 (needs prep exercise fy2023_t7)
 ###   part a: anchor PLFS, half imputed from the other half; part f: the other year, full donor
-###   variants: V0 published; S2 scaled + log abbreviated, ratio; S3 scaled + log abbreviated, level
+###   variants: V0 published; S2 scaled + log abbreviated, ratio; S3 scaled + log abbreviated, level;
+###             S4 Bhutan Opt D (Code/07_stage2_btn.R); S5 as S4 matching on the within-year percentile
 ###   The change like for like = part f - part a, against the truth's change.
 ###
 ###   -> checks/tests/stage2_two_anchors_summary.csv
 ### HOW TO RUN: set .dir and .run_only on the first lines, fresh R session, Source. ~1-1.5 h per variant run.
 ### Diagnostic only: the baseline code path is unchanged when these options are not set.
 ### =============================================================================
-.dir      <- "forward"                                    # "forward" or "backward"
-.run_only <- c("S3a", "S3f")   # 12-08: backward part f again (parts a done); forward: S3a, S3f
+.dir      <- "backward"                                   # "forward" or "backward"
+.run_only <- c("S4a", "S5a")   # 12-11: hold-out in 2023-24 for the Bhutan variants (levels)
 
 #--- Settings of the exercise (sections 1-3 of RUN_S2S.R, nothing is run). Names starting with a
 #    dot survive the rm(list = ls()) of RUN_S2S.R.
@@ -45,7 +46,11 @@ variants  <- list(
   S3a = list(part = "a", dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "level"),
   V0f = list(part = "f", dist = "Euclidean", extra = character(0),            transfer = "ratio"),
   S2f = list(part = "f", dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "ratio"),
-  S3f = list(part = "f", dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "level")
+  S3f = list(part = "f", dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "level"),
+  S4a = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "level"),
+  S5a = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank"),
+  S4f = list(part = "f", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "level"),
+  S5f = list(part = "f", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank")
 )
 variants <- variants[names(variants) %in% .run_only]
 names(variants) <- paste0(tag, names(variants))
@@ -100,6 +105,9 @@ for (v in names(variants)) {
   run_label <- v
   test_note <- paste0("part ", o$part, "; dist ", o$dist, "; match ", paste(c(X.mtc2_base, o$extra), collapse = ","),
                       "; transfer ", o$transfer, "; Stage 1 from ", basename(stage1_run))
+  btn <- identical(o$method, "btn")
+  s2_btn_match <- if (is.null(o$match)) "level" else o$match
+  if (btn) test_note <- paste0("part ", o$part, "; Bhutan Opt D (Code/07_stage2_btn.R), match on ", s2_btn_match, "; Stage 1 from ", basename(stage1_run))
   nsim2 <- nsim_test
   s2_dist <- o$dist; s2_transfer <- o$transfer; X.mtc2 <- c(X.mtc2_base, o$extra)
   if (o$part == "a") { stage2_years <- anchor_year } else { stage2_years <- target_year }
@@ -127,7 +135,7 @@ for (v in names(variants)) {
     truth <- plfs.don[plfs.don$hhid %in% s2_receiver_keep, c("hhid", "mpce_sp_def_ind", "consumption_pc_adj", "pop_wgt")]
     plfs.don <- plfs.don[plfs.don$hhid %in% don_ids, ]
   }
-  ok <- tryCatch({ code("07_stage2_simulation.R"); code("08_stage2_ensemble.R"); TRUE },
+  ok <- tryCatch({ code(if (btn) "07_stage2_btn.R" else "07_stage2_simulation.R"); code("08_stage2_ensemble.R"); TRUE },
                  error = function(e) {
                    msg <- paste0("Variant ", v, " FAILED: ", conditionMessage(e), " | in: ",
                                  paste(deparse(conditionCall(e)), collapse = " "))

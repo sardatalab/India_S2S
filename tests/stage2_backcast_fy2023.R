@@ -6,6 +6,8 @@
 ###   S4  the Bhutan method (Option D of the Bhutan S2S), Code/07_stage2_btn.R: Mahalanobis on log
 ###       abbreviated consumption (clipped to the donor range), household size and head's age, within
 ###       state x urban; 90% donor samples; the donor's ratio x own abbreviated consumption
+###   S5  as S4, but matching on the percentile of abbreviated consumption within year and cell
+###       (rank) instead of its log level, so each point of the distribution keeps its movement
 ### and each year is compared with PLFS-only: endogenous lines fixed on PLFS 2023-24 so that its
 ### rates equal the HCES 2023-24 rates, then applied to each year's abbreviated consumption.
 ### The question: does S3 have the same slope as PLFS-only over six years? (S3 moved much less than
@@ -17,7 +19,7 @@
 ### HOW TO RUN: set .run_only on the first line, fresh R session, Source.
 ### Diagnostic only: the baseline code path is unchanged when these options are not set.
 ### =============================================================================
-.run_only <- c("V0", "S3", "S4")
+.run_only <- c("S5")
 
 #--- Settings of the fy2023 exercise (sections 1-3 of RUN_S2S.R, nothing is run). Names starting
 #    with a dot survive the rm(list = ls()) of RUN_S2S.R.
@@ -37,7 +39,8 @@ output_root <- "C:/Users/wb587758/S2S_runs"        # runs are written to the lap
 variants <- list(
   V0 = list(dist = "Euclidean", extra = character(0),            transfer = "ratio"),
   S3 = list(dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "level"),
-  S4 = list(dist = "Mahalanobis", extra = character(0),          transfer = "ratio", method = "btn")
+  S4 = list(dist = "Mahalanobis", extra = character(0),          transfer = "ratio", method = "btn", match = "level"),
+  S5 = list(dist = "Mahalanobis", extra = character(0),          transfer = "ratio", method = "btn", match = "rank")
 )
 variants <- variants[names(variants) %in% .run_only]
 names(variants) <- paste0("BC_", names(variants))
@@ -91,7 +94,8 @@ for (v in names(variants)) {
   #--- settings of this variant
   run_label <- v
   btn <- identical(o$method, "btn")
-  test_note <- if (btn) paste0("T8 backcast from FY2023; Bhutan Opt D (Code/07_stage2_btn.R); Stage 1 from ", basename(run23)) else paste0("T8 backcast from FY2023; dist ", o$dist, "; match ", paste(c(X.mtc2_base, o$extra), collapse = ","),
+  s2_btn_match <- if (is.null(o$match)) "level" else o$match
+  test_note <- if (btn) paste0("T8 backcast from FY2023; Bhutan Opt D (Code/07_stage2_btn.R), match on ", s2_btn_match, "; Stage 1 from ", basename(run23)) else paste0("T8 backcast from FY2023; dist ", o$dist, "; match ", paste(c(X.mtc2_base, o$extra), collapse = ","),
                       "; transfer ", o$transfer, "; Stage 1 from ", basename(run23))
   nsim2 <- nsim_test
   s2_dist <- o$dist; s2_transfer <- o$transfer; X.mtc2 <- c(X.mtc2_base, o$extra)
