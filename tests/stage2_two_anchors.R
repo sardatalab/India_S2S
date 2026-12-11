@@ -19,7 +19,7 @@
 ### Diagnostic only: the baseline code path is unchanged when these options are not set.
 ### =============================================================================
 .dir      <- "backward"                                   # "forward" or "backward"
-.run_only <- c("S4a", "S5a")   # 12-11: hold-out in 2023-24 for the Bhutan variants (levels)
+.run_only <- c("S5oa", "S5ia", "S5oia")   # 12-11: where does S5's +0.8 pp come from (hold-out 2023-24)
 
 #--- Settings of the exercise (sections 1-3 of RUN_S2S.R, nothing is run). Names starting with a
 #    dot survive the rm(list = ls()) of RUN_S2S.R.
@@ -50,7 +50,11 @@ variants  <- list(
   S4a = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "level"),
   S5a = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank"),
   S4f = list(part = "f", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "level"),
-  S5f = list(part = "f", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank")
+  S5f = list(part = "f", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank"),
+  # S5 variants: o = percentile only (no household size / age); i = India's donation classes
+  S5oa  = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only"),
+  S5ia  = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", class = "india"),
+  S5oia = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", class = "india")
 )
 variants <- variants[names(variants) %in% .run_only]
 names(variants) <- paste0(tag, names(variants))
@@ -107,7 +111,9 @@ for (v in names(variants)) {
                       "; transfer ", o$transfer, "; Stage 1 from ", basename(stage1_run))
   btn <- identical(o$method, "btn")
   s2_btn_match <- if (is.null(o$match)) "level" else o$match
-  if (btn) test_note <- paste0("part ", o$part, "; Bhutan Opt D (Code/07_stage2_btn.R), match on ", s2_btn_match, "; Stage 1 from ", basename(stage1_run))
+  s2_btn_vars  <- if (is.null(o$vars)) "full" else o$vars
+  s2_btn_class <- if (is.null(o$class)) "state_urban" else o$class
+  if (btn) test_note <- paste0("part ", o$part, "; Bhutan Opt D (Code/07_stage2_btn.R), match on ", s2_btn_match, ", vars ", s2_btn_vars, ", classes ", s2_btn_class, "; Stage 1 from ", basename(stage1_run))
   nsim2 <- nsim_test
   s2_dist <- o$dist; s2_transfer <- o$transfer; X.mtc2 <- c(X.mtc2_base, o$extra)
   if (o$part == "a") { stage2_years <- anchor_year } else { stage2_years <- target_year }

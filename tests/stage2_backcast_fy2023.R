@@ -40,7 +40,11 @@ variants <- list(
   V0 = list(dist = "Euclidean", extra = character(0),            transfer = "ratio"),
   S3 = list(dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "level"),
   S4 = list(dist = "Mahalanobis", extra = character(0),          transfer = "ratio", method = "btn", match = "level"),
-  S5 = list(dist = "Mahalanobis", extra = character(0),          transfer = "ratio", method = "btn", match = "rank")
+  S5 = list(dist = "Mahalanobis", extra = character(0),          transfer = "ratio", method = "btn", match = "rank"),
+  # S5 variants (as in tests/stage2_two_anchors.R): o = percentile only; i = India's donation classes
+  S5o  = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only"),
+  S5i  = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", class = "india"),
+  S5oi = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", class = "india")
 )
 variants <- variants[names(variants) %in% .run_only]
 names(variants) <- paste0("BC_", names(variants))
@@ -95,7 +99,9 @@ for (v in names(variants)) {
   run_label <- v
   btn <- identical(o$method, "btn")
   s2_btn_match <- if (is.null(o$match)) "level" else o$match
-  test_note <- if (btn) paste0("T8 backcast from FY2023; Bhutan Opt D (Code/07_stage2_btn.R), match on ", s2_btn_match, "; Stage 1 from ", basename(run23)) else paste0("T8 backcast from FY2023; dist ", o$dist, "; match ", paste(c(X.mtc2_base, o$extra), collapse = ","),
+  s2_btn_vars  <- if (is.null(o$vars)) "full" else o$vars
+  s2_btn_class <- if (is.null(o$class)) "state_urban" else o$class
+  test_note <- if (btn) paste0("T8 backcast from FY2023; Bhutan Opt D (Code/07_stage2_btn.R), match on ", s2_btn_match, ", vars ", s2_btn_vars, ", classes ", s2_btn_class, "; Stage 1 from ", basename(run23)) else paste0("T8 backcast from FY2023; dist ", o$dist, "; match ", paste(c(X.mtc2_base, o$extra), collapse = ","),
                       "; transfer ", o$transfer, "; Stage 1 from ", basename(run23))
   nsim2 <- nsim_test
   s2_dist <- o$dist; s2_transfer <- o$transfer; X.mtc2 <- c(X.mtc2_base, o$extra)
