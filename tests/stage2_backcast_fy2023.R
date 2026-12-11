@@ -19,7 +19,7 @@
 ### HOW TO RUN: set .run_only on the first line, fresh R session, Source.
 ### Diagnostic only: the baseline code path is unchanged when these options are not set.
 ### =============================================================================
-.run_only <- c("S5")
+.run_only <- c("S5or")   # 12-11: S5o with one representative simulation
 
 #--- Settings of the fy2023 exercise (sections 1-3 of RUN_S2S.R, nothing is run). Names starting
 #    with a dot survive the rm(list = ls()) of RUN_S2S.R.
@@ -44,7 +44,8 @@ variants <- list(
   # S5 variants (as in tests/stage2_two_anchors.R): o = percentile only; i = India's donation classes
   S5o  = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only"),
   S5i  = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", class = "india"),
-  S5oi = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", class = "india")
+  S5oi = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", class = "india"),
+  S5or = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", stat = "representative")
 )
 variants <- variants[names(variants) %in% .run_only]
 names(variants) <- paste0("BC_", names(variants))
@@ -53,7 +54,7 @@ code <- function(f) source(file.path(path, "Code", f), chdir = TRUE, encoding = 
 run_prep <- FALSE; run_s2s <- TRUE
 X.mtc2_base <- X.mtc2
 dir.create(review, recursive = TRUE, showWarnings = FALSE)
-summary_file <- file.path(review, "stage2_backcast_fy2023_summary.csv")
+summary_file <- file.path(review, "stage2_backcast_fy2023_summary_v2.csv")   # v2 (12-11): + the ensemble used by 08
 
 # Inputs, copied once to a local folder: the FY2023 anchor files and the six PLFS files in FY2023 prices
 src_t <- file.path(s2s_root, "harmonized", bc_folder, sprintf(plfs_s2_file, target_years))
@@ -101,6 +102,7 @@ for (v in names(variants)) {
   s2_btn_match <- if (is.null(o$match)) "level" else o$match
   s2_btn_vars  <- if (is.null(o$vars)) "full" else o$vars
   s2_btn_class <- if (is.null(o$class)) "state_urban" else o$class
+  use_stat     <- if (is.null(o$stat)) "median" else o$stat
   test_note <- if (btn) paste0("T8 backcast from FY2023; Bhutan Opt D (Code/07_stage2_btn.R), match on ", s2_btn_match, ", vars ", s2_btn_vars, ", classes ", s2_btn_class, "; Stage 1 from ", basename(run23)) else paste0("T8 backcast from FY2023; dist ", o$dist, "; match ", paste(c(X.mtc2_base, o$extra), collapse = ","),
                       "; transfer ", o$transfer, "; Stage 1 from ", basename(run23))
   nsim2 <- nsim_test
@@ -146,9 +148,14 @@ for (v in names(variants)) {
         plfs_only = bench_only[[as.character(y)]], abbr_mean_vs_2023 = abbr_ratio[as.character(y)],
         hces_2023 = 100 * hcesA,
         ref_2022_stage1 = if (y == 2022) ref22_s1 else NA, ref_2022_hces = if (y == 2022) ref22_hces else NA)
+      #ensemble actually used by 08 (use_stat): its household vector, as written by 08
+      e <- haven::read_dta(file.path(run_path, "data", paste0("IND_", y, "_PLFS_imputed_ratio_", nsim2, "_", use_stat, ".dta")))
+      ev <- as.numeric(e$mpce_sp_def_ind)[match(d$hhid, as.character(e$hhid))]
+      row$ensemble <- use_stat; row$ensemble_vector <- rates(ev, d$pop_wgt)
+      row$gini_ensemble <- { k <- !is.na(ev); 100 * dineq::gini.wtd(ev[k], d$pop_wgt[k]) }
       write.table(row, summary_file, sep = ",", row.names = FALSE,
                   col.names = !file.exists(summary_file), append = file.exists(summary_file))
-      print(row[, c("variant", "year", "line", "mean_single_sim", "median_vector", "plfs_only")])
+      print(row[, c("variant", "year", "line", "mean_single_sim", "median_vector", "ensemble_vector", "plfs_only")])
     }
   })
   try(cat(paste("finished:   ", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), if (ok) "" else "(FAILED)"),

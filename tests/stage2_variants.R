@@ -13,6 +13,8 @@
 ###   S1  standardized (scaled Euclidean) distance, same variables (scale only)
 ###   S2  S1 + log abbreviated consumption among the matching variables
 ###   S3  as S2, but the donor's imputed consumption is transferred (level), not the ratio
+###   S5  rank matching (Code/07_stage2_btn.R): percentile of abbreviated consumption + size + age, median
+###   S5o rank only, one representative simulation (08, use_stat = "representative")
 ###
 ###   -> checks/tests/stage2_variants_summary.csv (one row per variant x year x line):
 ###      mean of the single-simulation rates, rate of the per-household median, Gini, and the
@@ -34,7 +36,7 @@ stage1_run <- "P:/SARMD/SARDATABANK/S2S/IND/output/cy2023_forward/2026-12-04_150
 review    <- "C:/Users/wb587758/OneDrive - WBG/IND/S2S/checks/tests"
 nsim_test <- 20
 output_root <- "C:/Users/wb587758/S2S_runs"        # test runs are written to the laptop (P: write errors); inputs still read from P:
-run_only  <- c("S3a")   # the variants to run (12-08: S3a again, after a P: write error)
+run_only  <- c("S5oa", "S5ob", "S5b")   # 12-11: the S5 variants forward (CY2023 hold-out and 2024-25)
 # V0a ran on 12-07 (batch 2). V1a-V3a used Mahalanobis and failed in small donation cells
 # (singular covariance); they are replaced by the S variants: Euclidean on standardized variables.
 variants  <- list(
@@ -44,14 +46,18 @@ variants  <- list(
   S3a = list(part = "a", dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "level"),
   S1b = list(part = "b", dist = "Scaled",    extra = character(0),            transfer = "ratio"),
   S2b = list(part = "b", dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "ratio"),
-  S3b = list(part = "b", dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "level")
+  S3b = list(part = "b", dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "level"),
+  S5a  = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank"),
+  S5b  = list(part = "b", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank"),
+  S5oa = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", stat = "representative"),
+  S5ob = list(part = "b", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", stat = "representative")
 )
 path <- repo
 code <- function(f) source(file.path(path, "Code", f), chdir = TRUE, encoding = "UTF-8")
 run_prep <- FALSE; run_s2s <- TRUE
 X.mtc2_base <- X.mtc2
 dir.create(review, recursive = TRUE, showWarnings = FALSE)
-summary_file <- file.path(review, "stage2_variants_summary.csv")
+summary_file <- file.path(review, "stage2_variants_summary_v2.csv")   # v2 (12-11): + the ensemble used by 08
 
 # PLFS-only (endogenous lines) benchmark of the baseline, for part b
 only_plfs <- read.csv(file.path(stage1_run, "tables", "Poverty_trends_only_PLFS.csv"))
@@ -69,6 +75,13 @@ for (v in names(variants)) {
   test_note <- paste0("part ", o$part, "; dist ", o$dist, "; match ", paste(c(X.mtc2_base, o$extra), collapse = ","),
                       "; transfer ", o$transfer, "; Stage 1 from ", basename(stage1_run))
   nsim1 <- 1000; nsim2 <- nsim_test
+  btn <- identical(o$method, "btn")
+  s2_btn_match <- if (is.null(o$match)) "level" else o$match
+  s2_btn_vars  <- if (is.null(o$vars)) "full" else o$vars
+  s2_btn_class <- if (is.null(o$class)) "state_urban" else o$class
+  use_stat     <- if (is.null(o$stat)) "median" else o$stat
+  if (btn) test_note <- paste0("part ", o$part, "; 07_stage2_btn.R, match on ", s2_btn_match, ", vars ", s2_btn_vars,
+                               ", classes ", s2_btn_class, "; ensemble ", use_stat, "; Stage 1 from ", basename(stage1_run))
   s2_dist <- o$dist; s2_transfer <- o$transfer; X.mtc2 <- c(X.mtc2_base, o$extra)
   if (o$part == "a") { stage2_years <- anchor_year } else { stage2_years <- 2024:2025 }
   train_year <- stage2_years[1]
@@ -94,7 +107,7 @@ for (v in names(variants)) {
     truth <- plfs.don[plfs.don$hhid %in% s2_receiver_keep, c("hhid", "mpce_sp_def_ind", "consumption_pc_adj", "pop_wgt")]
     plfs.don <- plfs.don[plfs.don$hhid %in% don_ids, ]
   }
-  ok <- tryCatch({ code("07_stage2_simulation.R"); code("08_stage2_ensemble.R"); TRUE },
+  ok <- tryCatch({ code(if (btn) "07_stage2_btn.R" else "07_stage2_simulation.R"); code("08_stage2_ensemble.R"); TRUE },
                  error = function(e) {
                    msg <- paste0("Variant ", v, " FAILED: ", conditionMessage(e), " | in: ",
                                  paste(deparse(conditionCall(e)), collapse = " "))
@@ -127,6 +140,11 @@ for (v in names(variants)) {
         mean_single_sim = rowMeans(per_sim), median_vector = rates(med, d$pop_wgt),
         gini_single_sim = 100 * gini_sim, gini_median = 100 * dineq::gini.wtd(med, d$pop_wgt),
         ratio_iqr_median = iqr)
+      #ensemble actually used by 08 (use_stat): its household vector, as written by 08
+      e <- haven::read_dta(file.path(run_path, "data", paste0("IND_", y, "_PLFS_imputed_ratio_", nsim2, "_", use_stat, ".dta")))
+      ev <- as.numeric(e$mpce_sp_def_ind)[match(d$hhid, as.character(e$hhid))]
+      row$ensemble <- use_stat; row$ensemble_vector <- rates(ev, d$pop_wgt)
+      row$gini_ensemble <- { k <- !is.na(ev); 100 * dineq::gini.wtd(ev[k], d$pop_wgt[k]) }
       if (o$part == "a") {
         row$benchmark <- rates(d$truth, d$pop_wgt); row$benchmark_is <- "truth (Stage 1, held-out half)"
         row$gini_benchmark <- 100 * dineq::gini.wtd(d$truth, d$pop_wgt)
@@ -140,7 +158,7 @@ for (v in names(variants)) {
       }
       write.table(row, summary_file, sep = ",", row.names = FALSE,
                   col.names = !file.exists(summary_file), append = file.exists(summary_file))
-      print(row[, c("variant", "year", "line", "mean_single_sim", "median_vector", "benchmark")])
+      print(row[, c("variant", "year", "line", "mean_single_sim", "median_vector", "ensemble_vector", "benchmark")])
     }
   })
   try(cat(paste("finished:   ", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), if (ok) "" else "(FAILED)"),

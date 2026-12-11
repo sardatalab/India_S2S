@@ -28,8 +28,32 @@ pov_results <- foreach (year = years, .combine = "rbind",
     }
   }
   #Ensembles match
+  if (use_stat == "representative") {
+    #Test option (tests/, 12-11): keep ONE simulation per household, the one whose distribution is
+    #closest to the pooled distribution of all simulations, as in Stage 1 (04_stage1_ensemble.R, closest
+    #to the HCES). Distance: 1-D Wasserstein on log consumption (mean absolute gap between the weighted
+    #percentiles 1-99), within each state x sector, summed with population weights.
+    mm <- match(as.character(df$hhid), as.character(plfs.rec$hhid))
+    w_r <- as.numeric(plfs.rec$weight[mm]) * as.numeric(plfs.rec$hh_size[mm])
+    cell_r <- paste(as.numeric(plfs.rec$state[mm]), as.numeric(plfs.rec$urban[mm]))
+    M <- as.matrix(df[, 2:(sim + 1)])
+    ps <- seq(0.01, 0.99, by = 0.01)
+    wq_ <- function(x, w) { k <- !is.na(x) & !is.na(w); x <- x[k]; w <- w[k]; o <- order(x); cw <- cumsum(w[o]) / sum(w)
+                            x[o][pmin(findInterval(ps, cw) + 1, length(x))] }
+    dist_j <- numeric(sim)
+    for (cl_ in unique(cell_r)) {
+      i <- which(cell_r == cl_ & !is.na(w_r)); if (length(i) < 2) next
+      pooled <- wq_(log(as.vector(M[i, ]) + 1), rep(w_r[i], sim))
+      for (j in seq_len(sim)) dist_j[j] <- dist_j[j] + sum(w_r[i]) * mean(abs(wq_(log(M[i, j] + 1), w_r[i]) - pooled))
+    }
+    best_j <- which.min(dist_j)
+    df$mpce_sp_def_ind <- M[, best_j]
+    write.csv(data.frame(year = year, simulation = seq_len(sim), distance = dist_j, chosen = seq_len(sim) == best_j),
+              paste0(run_path, "/data/representative_simulation_", year, ".csv"), row.names = FALSE)
+  } else {
   df$mpce_sp_def_ind=apply(df[,2:(sim+1)],
                            1,use_stat,na.rm=TRUE)
+  }
   data.rec=merge(plfs.rec,df[,c("hhid","mpce_sp_def_ind")],
                  by="hhid",all.x = TRUE)
   data.rec$pop_wgt = with(data.rec,weight*hh_size)
