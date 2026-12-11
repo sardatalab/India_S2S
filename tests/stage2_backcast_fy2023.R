@@ -27,10 +27,17 @@ src <- readLines("C:/Users/wb587758/WBG_DEV/Github/India_S2S/RUN_S2S.R")
 src <- sub('^exercise <- .*', 'exercise <- "fy2023"', src)
 eval(parse(text = src[1:(grep("^find_repo", src) - 1)]))
 
+#--- Inputs: the local mirror when it exists (tests/offline_mirror.R, "pull"), so the run survives P: dropping
+.local_root <- "C:/Users/wb587758/S2S_local/IND"
+if (dir.exists(file.path(.local_root, "harmonized"))) {
+  s2s_root <- .local_root
+  message("Reading inputs from the local mirror: ", s2s_root, " (push the runs to P: later with tests/offline_mirror.R)")
+}
+
 #--- Test settings
 repo        <- "C:/Users/wb587758/WBG_DEV/Github/India_S2S"
-run23       <- "P:/SARMD/SARDATABANK/S2S/IND/output/fy2023/2026-11-29_1441_100x0"               # Stage 1 FY2023 (100 sims)
-run22       <- "P:/SARMD/SARDATABANK/S2S/IND/output/fy2022_backcast/2026-11-25_1555_1000x100"   # for the 2022-23 reference rates only
+run23       <- file.path(s2s_root, "output/fy2023/2026-11-29_1441_100x0")               # Stage 1 FY2023 (100 sims)
+run22       <- file.path(s2s_root, "output/fy2022_backcast/2026-11-25_1555_1000x100")   # for the 2022-23 reference rates only
 target_years <- 2017:2022
 bc_folder   <- "FY2023_BC"
 review      <- "C:/Users/wb587758/OneDrive - WBG/IND/S2S/checks/tests"

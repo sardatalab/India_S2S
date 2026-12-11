@@ -30,13 +30,20 @@ src <- readLines("C:/Users/wb587758/WBG_DEV/Github/India_S2S/RUN_S2S.R")
 src <- sub('^exercise <- .*', 'exercise <- "cy2023_forward"', src)
 eval(parse(text = src[1:(grep("^find_repo", src) - 1)]))          # (this clears the workspace, so the test settings come after)
 
+#--- Inputs: the local mirror when it exists (tests/offline_mirror.R, "pull"), so the run survives P: dropping
+.local_root <- "C:/Users/wb587758/S2S_local/IND"
+if (dir.exists(file.path(.local_root, "harmonized"))) {
+  s2s_root <- .local_root
+  message("Reading inputs from the local mirror: ", s2s_root, " (push the runs to P: later with tests/offline_mirror.R)")
+}
+
 #--- Test settings
 repo      <- "C:/Users/wb587758/WBG_DEV/Github/India_S2S"
-stage1_run <- "P:/SARMD/SARDATABANK/S2S/IND/output/cy2023_forward/2026-12-04_1506_1000x100"
+stage1_run <- file.path(s2s_root, "output/cy2023_forward/2026-12-04_1506_1000x100")
 review    <- "C:/Users/wb587758/OneDrive - WBG/IND/S2S/checks/tests"
 nsim_test <- 20
 output_root <- "C:/Users/wb587758/S2S_runs"        # test runs are written to the laptop (P: write errors); inputs still read from P:
-run_only  <- c("S5oa", "S5ob", "S5b")   # 12-11: the S5 variants forward (CY2023 hold-out and 2024-25)
+run_only  <- c( "S5ob", "S3b", "S4b")   # 12-11: the S5 variants forward (CY2023 hold-out and 2024-25)
 # V0a ran on 12-07 (batch 2). V1a-V3a used Mahalanobis and failed in small donation cells
 # (singular covariance); they are replaced by the S variants: Euclidean on standardized variables.
 variants  <- list(
@@ -47,6 +54,7 @@ variants  <- list(
   S1b = list(part = "b", dist = "Scaled",    extra = character(0),            transfer = "ratio"),
   S2b = list(part = "b", dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "ratio"),
   S3b = list(part = "b", dist = "Scaled",    extra = "log_consumption_pc_adj", transfer = "level"),
+  S4b  = list(part = "b", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "level"),   # Bhutan method forward
   S5a  = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank"),
   S5b  = list(part = "b", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank"),
   S5oa = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", stat = "representative"),
