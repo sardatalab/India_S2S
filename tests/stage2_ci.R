@@ -38,7 +38,7 @@ ppp <- function(w) w * (12/365) / cpi21 / icp21
 
 # version name -> run label (the latest run folder whose name ends in _<label> is used)
 runs <- list(
-  holdout  = c(V0 = "B_V0a", V3 = "B_S3a", V4 = "B_S4a", V5 = "B_S5a", V6 = "B_S5ia", V7 = "B_S5oa", V8 = "B_S8aa", V9 = "B_S8ba"),
+  holdout  = c(V0 = "B_V0a", V3 = "B_S3a", V4 = "B_S4a", V5 = "B_S5a", V6 = "B_S5ia", V7 = "B_S5oa", V8 = "B_S8aa", V9 = "B_S8ba", V9_bw1 = "B_S8ba1", V9_bw5 = "B_S8ba5"),
   backcast = c(V0 = "BC_V0", V3 = "BC_S3", V4 = "BC_S4", V5 = "BC_S5", V7 = "BC_S5or", V8 = "BC_S8ar", V9 = "BC_S8br")
 )
 
@@ -121,6 +121,21 @@ wq <- function(x, w, p) { k <- !is.na(x) & !is.na(w); x <- x[k]; w <- w[k]; o <-
                           x[o][sapply(p, function(q) which(cw >= q)[1])] }
 endo <- setNames(wq(pAbc$abbr, pAbc$pop_wgt, hcesA), names(lines_pov))   # PLFS-only lines (held fixed)
 plfs_y <- lapply(setNames(years_bc, years_bc), function(y) read_plfs(harm_bc, y))
+# Uncertainty of the PLFS-only lines (12-17): they are estimated from the 2023-24 PLFS, so bootstrap its sampling
+# units within strata (B = 200), recompute the lines (HCES rates held fixed) and the PLFS-only rate in each year
+B_lines <- 200; set.seed(20261217)
+d0 <- pAbc[!is.na(pAbc$abbr) & !is.na(pAbc$pop_wgt), ]
+us <- unique(d0[, c("strata", "psu")]); us_by <- split(us$psu, us$strata)
+endo_b <- t(sapply(seq_len(B_lines), function(b) {
+  cnt <- unlist(unname(lapply(us_by, function(p) { s <- table(factor(sample(p, length(p), replace = TRUE), levels = p)); setNames(as.numeric(s), p) })))
+  wq(d0$abbr, d0$pop_wgt * cnt[d0$psu], hcesA)
+}))
+colnames(endo_b) <- names(lines_pov)
+po_line <- lapply(plfs_y, function(d) { k <- !is.na(d$abbr) & !is.na(d$pop_wgt); x <- d$abbr[k]; w <- d$pop_wgt[k]
+  o <- order(x); x <- x[o]; cw <- cumsum(w[o]) / sum(w)
+  sapply(names(lines_pov), function(l) 100 * c(0, cw)[findInterval(endo_b[, l], x, left.open = TRUE) + 1]) })
+message("PLFS-only lines bootstrapped (", B_lines, " replicates): SD of the 2017 rate by line ",
+        paste(round(apply(po_line[[1]], 2, sd), 2), collapse = " / "))
 for (v in names(runs$backcast)) {
   run <- find_run(runs$backcast[[v]]); if (is.na(run)) next
   per <- list()                                    # per year and line: per-sim estimates, variances, cov with PLFS-only
@@ -145,6 +160,10 @@ for (v in names(runs$backcast)) {
         add(data.frame(estimate = e$b["po"], se = so, lo = e$b["po"] - 1.96 * so, hi = e$b["po"] + 1.96 * so, m = NA,
                        se_sampling = so, se_imputation = 0, stat = "PLFS-only (lines held fixed)"),
             check = "backcast_level", version = "PLFS-only", run = "", year = y, line = l, truth = NA)
+        st <- sqrt(so^2 + var(po_line[[as.character(y)]][, l]))
+        add(data.frame(estimate = e$b["po"], se = st, lo = e$b["po"] - 1.96 * st, hi = e$b["po"] + 1.96 * st, m = NA,
+                       se_sampling = st, se_imputation = 0, stat = "PLFS-only (with line uncertainty)"),
+            check = "backcast_level", version = "PLFS-only", run = "", year = y, line = l, truth = NA)
       }
     }
   }
@@ -160,6 +179,9 @@ for (v in names(runs$backcast)) {
     uR <- 1e4 * (ud / dp^2 + dq^2 * up / dp^4 - 2 * dq * cdp / dp^3)    # delta method, with the covariance
     add(rubin(R, uR, "trend kept (%), MI over simulations"), check = "backcast_trend_kept", version = v,
         run = basename(run), year = paste(y0, y1, sep = "-"), line = l, truth = NA)
+    vl <- var(po_line[[as.character(y1)]][, l] - po_line[[as.character(y0)]][, l])   # line uncertainty of PLFS-only's change
+    add(rubin(R, uR + 1e4 * dq^2 * vl / dp^4, "trend kept (%), MI + PLFS-only line uncertainty"), check = "backcast_trend_kept",
+        version = v, run = basename(run), year = paste(y0, y1, sep = "-"), line = l, truth = NA)
     jr0 <- rep_sim(run, y0); jr1 <- rep_sim(run, y1)
     if (!is.na(jr0) && !is.na(jr1)) {                                    # representative series: one draw per year
       Rr <- 100 * (b$q[jr1] - a$q[jr0]) / dp

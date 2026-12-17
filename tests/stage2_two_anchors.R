@@ -19,7 +19,8 @@
 ### Diagnostic only: the baseline code path is unchanged when these options are not set.
 ### =============================================================================
 .dir      <- "backward"                                   # "forward" or "backward"
-.run_only <- c("S8aa", "S8ba")   # 12-16: V8 (rank within size groups) and V9 (tight rank + size, age, predicted ratio)
+.run_only <- c("S8ba1", "S8ba5")   # 12-17: V9 sensitivity, 1 percentile point = 1 and 5 SD (backward = 2023-24 hold-out)
+# then: .dir <- "forward"; .run_only <- "S8ba"   # V9 on the 2022-23 hold-out (FY2022 Stage 1), a year V9 was not tuned on
 
 #--- Settings of the exercise (sections 1-3 of RUN_S2S.R, nothing is run). Names starting with a
 #    dot survive the rm(list = ls()) of RUN_S2S.R.
@@ -68,7 +69,10 @@ variants  <- list(
   # V8 and V9 (12-16): V8 = percentile alone, within state x urban x household-size group; V9 = tight percentile
   # match (1 percentile point = 3 SD) + household size, head's age and the percentile of a predicted log ratio
   S8aa  = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", class = "size"),
-  S8ba  = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3)
+  S8ba  = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3),
+  # V9 sensitivity to its one tuning setting (12-17): how many SD one percentile point of the short-answer rank counts for
+  S8ba1 = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 1),
+  S8ba5 = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 5)
 )
 variants <- variants[names(variants) %in% .run_only]
 names(variants) <- paste0(tag, names(variants))
