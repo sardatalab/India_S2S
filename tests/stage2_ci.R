@@ -38,8 +38,8 @@ ppp <- function(w) w * (12/365) / cpi21 / icp21
 
 # version name -> run label (the latest run folder whose name ends in _<label> is used)
 runs <- list(
-  holdout  = c(V0 = "B_V0a", V3 = "B_S3a", V4 = "B_S4a", V5 = "B_S5a", V6 = "B_S5ia", V7 = "B_S5oa"),
-  backcast = c(V0 = "BC_V0", V3 = "BC_S3", V4 = "BC_S4", V5 = "BC_S5", V7 = "BC_S5or")
+  holdout  = c(V0 = "B_V0a", V3 = "B_S3a", V4 = "B_S4a", V5 = "B_S5a", V6 = "B_S5ia", V7 = "B_S5oa", V8 = "B_S8aa", V9 = "B_S8ba"),
+  backcast = c(V0 = "BC_V0", V3 = "BC_S3", V4 = "BC_S4", V5 = "BC_S5", V7 = "BC_S5or", V8 = "BC_S8ar", V9 = "BC_S8br")
 )
 
 #--- helpers ------------------------------------------------------------------

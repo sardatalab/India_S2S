@@ -43,7 +43,7 @@ stage1_run <- file.path(s2s_root, "output/cy2023_forward/2026-12-04_1506_1000x10
 review    <- "C:/Users/wb587758/OneDrive - WBG/IND/S2S/checks/tests"
 nsim_test <- 20
 output_root <- "C:/Users/wb587758/S2S_runs"        # test runs are written to the laptop (P: write errors); inputs still read from P:
-run_only  <- c( "S5ob", "S3b", "S4b")   # 12-11: the S5 variants forward (CY2023 hold-out and 2024-25)
+run_only  <- c("S8bb")   # 12-16: V9 forward (run code S8bb) (CY2023 hold-out and 2024-25)
 # V0a ran on 12-07 (batch 2). V1a-V3a used Mahalanobis and failed in small donation cells
 # (singular covariance); they are replaced by the S variants: Euclidean on standardized variables.
 variants  <- list(
@@ -58,7 +58,9 @@ variants  <- list(
   S5a  = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank"),
   S5b  = list(part = "b", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank"),
   S5oa = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", stat = "representative"),
-  S5ob = list(part = "b", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", stat = "representative")
+  S5ob = list(part = "b", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", stat = "representative"),
+  # V9 (12-16): tight rank match + household size, head's age and predicted-ratio rank; one representative simulation
+  S8bb = list(part = "b", dist = "Euclidean", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3, stat = "representative")
 )
 path <- repo
 code <- function(f) source(file.path(path, "Code", f), chdir = TRUE, encoding = "UTF-8")
@@ -87,6 +89,7 @@ for (v in names(variants)) {
   s2_btn_match <- if (is.null(o$match)) "level" else o$match
   s2_btn_vars  <- if (is.null(o$vars)) "full" else o$vars
   s2_btn_class <- if (is.null(o$class)) "state_urban" else o$class
+  s2_btn_bandw <- if (is.null(o$bandw)) 3 else o$bandw
   use_stat     <- if (is.null(o$stat)) "median" else o$stat
   if (btn) test_note <- paste0("part ", o$part, "; 07_stage2_btn.R, match on ", s2_btn_match, ", vars ", s2_btn_vars,
                                ", classes ", s2_btn_class, "; ensemble ", use_stat, "; Stage 1 from ", basename(stage1_run))

@@ -19,7 +19,7 @@
 ### HOW TO RUN: set .run_only on the first line, fresh R session, Source.
 ### Diagnostic only: the baseline code path is unchanged when these options are not set.
 ### =============================================================================
-.run_only <- c("S5or")   # 12-11: S5o with one representative simulation
+.run_only <- c("S8br")   # 12-16: V9 (tight rank + size, age, predicted ratio), one representative simulation
 
 #--- Settings of the fy2023 exercise (sections 1-3 of RUN_S2S.R, nothing is run). Names starting
 #    with a dot survive the rm(list = ls()) of RUN_S2S.R.
@@ -52,7 +52,10 @@ variants <- list(
   S5o  = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only"),
   S5i  = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", class = "india"),
   S5oi = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", class = "india"),
-  S5or = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", stat = "representative")
+  S5or = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", stat = "representative"),
+  # V8 and V9 (12-16), with one representative simulation as V7: S8ar = V8 (within household-size groups); S8br = V9 (tight rank + covariates)
+  S8ar = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", class = "size", stat = "representative"),
+  S8br = list(dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3, stat = "representative")
 )
 variants <- variants[names(variants) %in% .run_only]
 names(variants) <- paste0("BC_", names(variants))
@@ -109,6 +112,7 @@ for (v in names(variants)) {
   s2_btn_match <- if (is.null(o$match)) "level" else o$match
   s2_btn_vars  <- if (is.null(o$vars)) "full" else o$vars
   s2_btn_class <- if (is.null(o$class)) "state_urban" else o$class
+  s2_btn_bandw <- if (is.null(o$bandw)) 3 else o$bandw
   use_stat     <- if (is.null(o$stat)) "median" else o$stat
   test_note <- if (btn) paste0("T8 backcast from FY2023; Bhutan Opt D (Code/07_stage2_btn.R), match on ", s2_btn_match, ", vars ", s2_btn_vars, ", classes ", s2_btn_class, "; Stage 1 from ", basename(run23)) else paste0("T8 backcast from FY2023; dist ", o$dist, "; match ", paste(c(X.mtc2_base, o$extra), collapse = ","),
                       "; transfer ", o$transfer, "; Stage 1 from ", basename(run23))

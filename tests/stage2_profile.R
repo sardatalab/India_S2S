@@ -34,7 +34,7 @@ library(haven); library(ggplot2)
 output_root <- "C:/Users/wb587758/S2S_runs"
 review      <- "C:/Users/wb587758/OneDrive - WBG/IND/S2S/checks/tests"
 harm_ho     <- file.path(output_root, "harmonized_backward")      # copies made by the two-anchor driver
-runs <- c(V0 = "B_V0a", V3 = "B_S3a", V4 = "B_S4a", V5 = "B_S5a", V6 = "B_S5ia", V7 = "B_S5oa")
+runs <- c(V0 = "B_V0a", V3 = "B_S3a", V4 = "B_S4a", V5 = "B_S5a", V6 = "B_S5ia", V7 = "B_S5oa", V8 = "B_S8aa", V9 = "B_S8ba")
 lines_pov <- c(lic = lic, lmic = lmic, umic = umic)
 ppp <- function(w) w * (12/365) / cpi21 / icp21
 
@@ -71,12 +71,19 @@ for (v in c(vars, "state", "consumption_pc_adj")) P[[v]] <- as.numeric(P[[v]])  
 message("Profile variables (", length(vars), "): ", paste(vars, collapse = ", "))
 shares <- vars[sapply(vars, function(v) { x <- P[[v]][!is.na(P[[v]])]; length(x) && min(x) >= 0 && max(x) <= 1 })]
 sdv <- sapply(vars, function(v) sqrt(wmean((P[[v]] - wmean(P[[v]], P$pop_wgt))^2, P$pop_wgt)))
-reg_vars <- setdiff(vars, c("hhtype_1", "hh_head_other", "hh_head_educ0", "hh_head_nm"))   # drop one per group
+reg_vars <- intersect(c("urban", "hh_size", "hh_head_male", "hh_head_age", "hh_head_lit", "hh_head_educ_pri", "hh_head_educ_prc",
+                        "hh_head_educ_sei", "hh_head_educ_sec", "hh_head_educ_ter", "hh_head_tribe", "hh_head_caste", "hh_head_back",
+                        "hh_head_hin", "hh_head_msl", "hh_sh_female", "hh_sh_age0_14", "hh_sh_age65plus", "hh_head_wrk_salreg",
+                        "hh_head_wrk_salcas", "hh_head_wrk_self", paste0("hhtype_", 2:8)), vars)   # one left out per group
 
 H <- tryCatch({
   h <- read_dta(file.path(harm_ho, hces_file))
-  st <- intersect(c("state", "statenum"), names(h))[1]; ur <- intersect(c("urban", "urb"), names(h))[1]
-  data.frame(y = as.numeric(h$mpce_sp_def_ind), w = as.numeric(h$pop_wgt), state = as.numeric(h[[st]]),
+  # HCES has state dummies state_1..state_37 (no state 26), as read in 02_stage1_clean.R
+  sv <- setdiff(paste0("state_", 1:37), "state_26"); sv <- intersect(sv, names(h))
+  st <- max.col(as.matrix(as.data.frame(lapply(h[sv], as.numeric))), ties.method = "first")
+  st <- as.numeric(sub("state_", "", sv))[st]
+  ur <- intersect(c("urban", "urb"), names(h))[1]
+  data.frame(y = as.numeric(h$mpce_sp_def_ind), w = as.numeric(h$pop_wgt), state = st,
              urban = as.numeric(h[[ur]]), sapply(intersect(vars, names(h)), function(v) as.numeric(h[[v]])))
 }, error = function(e) { message("HCES not read (", conditionMessage(e), "): comparisons with HCES skipped"); NULL })
 if (!is.null(H)) H <- H[!is.na(H$y) & !is.na(H$w), ]

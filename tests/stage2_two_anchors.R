@@ -19,7 +19,7 @@
 ### Diagnostic only: the baseline code path is unchanged when these options are not set.
 ### =============================================================================
 .dir      <- "backward"                                   # "forward" or "backward"
-.run_only <- c("S5oa", "S5ia", "S5oia")   # 12-11: where does S5's +0.8 pp come from (hold-out 2023-24)
+.run_only <- c("S8aa", "S8ba")   # 12-16: V8 (rank within size groups) and V9 (tight rank + size, age, predicted ratio)
 
 #--- Settings of the exercise (sections 1-3 of RUN_S2S.R, nothing is run). Names starting with a
 #    dot survive the rm(list = ls()) of RUN_S2S.R.
@@ -32,6 +32,16 @@ eval(parse(text = src[1:(grep("^find_repo", src) - 1)]))
 repo      <- "C:/Users/wb587758/WBG_DEV/Github/India_S2S"
 run22     <- "P:/SARMD/SARDATABANK/S2S/IND/output/fy2022_backcast/2026-11-25_1555_1000x100"   # reference (bb198da)
 run23     <- "P:/SARMD/SARDATABANK/S2S/IND/output/fy2023/2026-11-29_1441_100x0"               # Stage 1 FY2023 (100 sims)
+#--- Inputs: the local mirror when it exists (tests/offline_mirror.R, "pull"), so the run survives P: dropping
+.local_root <- "C:/Users/wb587758/S2S_local/IND"
+if (dir.exists(file.path(.local_root, "harmonized"))) {
+  s2s_root <- .local_root
+  .m22 <- file.path(s2s_root, "output/fy2022_backcast/2026-11-25_1555_1000x100")
+  .m23 <- file.path(s2s_root, "output/fy2023/2026-11-29_1441_100x0")
+  if (file.exists(file.path(.m22, "tables", "table 2 gini.csv"))) run22 <- .m22   # otherwise P: as above
+  if (file.exists(file.path(.m23, "tables", "table 2 poverty.csv"))) run23 <- .m23
+  message("Reading inputs from the local mirror: ", s2s_root)
+}
 if (.dir == "forward") {
   target_year <- 2023; stage1_run <- run22; other_run <- run23; target_folder <- "FY2022_T5"; tag <- "F_"
 } else {
@@ -54,7 +64,11 @@ variants  <- list(
   # S5 variants: o = percentile only (no household size / age); i = India's donation classes
   S5oa  = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only"),
   S5ia  = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", class = "india"),
-  S5oia = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", class = "india")
+  S5oia = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", class = "india"),
+  # V8 and V9 (12-16): V8 = percentile alone, within state x urban x household-size group; V9 = tight percentile
+  # match (1 percentile point = 3 SD) + household size, head's age and the percentile of a predicted log ratio
+  S8aa  = list(part = "a", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", class = "size"),
+  S8ba  = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3)
 )
 variants <- variants[names(variants) %in% .run_only]
 names(variants) <- paste0(tag, names(variants))
@@ -68,9 +82,13 @@ summary_file <- file.path(review, "stage2_two_anchors_summary.csv")
 # Inputs, copied once to a local folder: the anchor-year PLFS and HCES files, and the PLFS file of
 # the other year in the anchor's prices (prep exercise fy2022_t5 or fy2023_t7)
 src_t <- file.path(s2s_root, "harmonized", target_folder, sprintf(plfs_s2_file, target_year))
-if (!file.exists(src_t)) stop("Not found: ", src_t, " (run prep/00_master.do with exercise ",
-                              if (.dir == "forward") "fy2022_t5" else "fy2023_t7", " first)")
 t_harm <- file.path(output_root, paste0("harmonized_", .dir))
+if (!file.exists(src_t) && !file.exists(file.path(t_harm, basename(src_t)))) {
+  src_p <- file.path("P:/SARMD/SARDATABANK/S2S/IND/harmonized", target_folder, sprintf(plfs_s2_file, target_year))
+  if (file.exists(src_p)) src_t <- src_p else
+    stop("Not found: ", src_t, " (run prep/00_master.do with exercise ",
+         if (.dir == "forward") "fy2022_t5" else "fy2023_t7", " first)")
+}
 dir.create(t_harm, recursive = TRUE, showWarnings = FALSE)
 for (f in c(file.path(s2s_root, "harmonized", harmonized_folder, c(sprintf(plfs_s2_file, anchor_year), hces_file)), src_t))
   if (!file.exists(file.path(t_harm, basename(f)))) file.copy(f, t_harm)
@@ -113,6 +131,7 @@ for (v in names(variants)) {
   s2_btn_match <- if (is.null(o$match)) "level" else o$match
   s2_btn_vars  <- if (is.null(o$vars)) "full" else o$vars
   s2_btn_class <- if (is.null(o$class)) "state_urban" else o$class
+  s2_btn_bandw <- if (is.null(o$bandw)) 3 else o$bandw
   if (btn) test_note <- paste0("part ", o$part, "; Bhutan Opt D (Code/07_stage2_btn.R), match on ", s2_btn_match, ", vars ", s2_btn_vars, ", classes ", s2_btn_class, "; Stage 1 from ", basename(stage1_run))
   nsim2 <- nsim_test
   s2_dist <- o$dist; s2_transfer <- o$transfer; X.mtc2 <- c(X.mtc2_base, o$extra)

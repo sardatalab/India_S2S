@@ -32,6 +32,20 @@
 ###   s2_btn_class = "state_urban" (default, as Bhutan's district x urban)
 ###                  or "india" (07's classes: income information x state x household type);
 ###                  percentiles are computed within the same cells
+### V8 and V9 options (12-16; run codes S8a* = V8, S8b* = V9): keep the short-answer rank match tight and add household information
+###   s2_btn_class = "size": cells are state x urban x household-size group (1-2, 3-4, 5-6, 7+ members);
+###                  percentiles of abbreviated consumption are computed within these cells (V8, with
+###                  s2_btn_vars = "only"). Receivers of a cell without donors are matched within their
+###                  state and size group, then within their state.
+###   s2_btn_vars  = "band": Euclidean distance on (i) the percentile of abbreviated consumption, scaled so
+###                  that one percentile point counts as s2_btn_bandw standard deviations (default 3), and
+###                  (ii) household size, head's age and the percentile of a predicted log ratio, each in
+###                  standard-deviation units (V9). So donors are, in effect, within a fraction of a
+###                  percentile of the receiver, and size, age and predicted ratio choose among them.
+###                  Predicted log ratio: weighted OLS of log(ratio) on household characteristics
+###                  (education, caste, religion, demography, work, household type), fitted on the
+###                  simulation's donor sample; its percentile is taken within year x cell, like the
+###                  short-answer percentile, so it carries no level across years.
 ### Test option s2_receiver_keep (anchor-year hold-out, tests/stage2_two_anchors.R part a) is honoured.
 ### Output: <run_path>/data/Simulations_model_match_<year>.rds, the same format as 07 (read by 08).
 
@@ -40,9 +54,21 @@ btn_n.a  <- 0.9                                       # Bhutan's n.a (India uses
 if (!exists("s2_btn_match")) s2_btn_match <- "level"
 if (!exists("s2_btn_vars"))  s2_btn_vars  <- "full"
 if (!exists("s2_btn_class")) s2_btn_class <- "state_urban"
-btn_vars <- c(if (s2_btn_match == "rank") "pct_abbr_btn" else "log_abbr_btn",
+if (!exists("s2_btn_bandw")) s2_btn_bandw <- 3
+btn_band <- s2_btn_vars == "band"
+if (btn_band && s2_btn_match != "rank") stop("s2_btn_vars = 'band' needs s2_btn_match = 'rank'")
+btn_vars <- if (btn_band) c("pa_w", "hh_size_z", "hhb_year_z", "pred_z") else
+            c(if (s2_btn_match == "rank") "pct_abbr_btn" else "log_abbr_btn",
               if (s2_btn_vars == "full") c("hh_size", "hhb_year_btn"))
-btn_cell <- function(d) if (s2_btn_class == "india") paste(d$flag6_income, d$state, d$hh_type) else paste(d$state, d$urban)
+size_grp <- function(n) as.character(cut(as.numeric(n), c(0, 2, 4, 6, Inf), labels = c("1-2", "3-4", "5-6", "7+")))
+btn_cell <- function(d) switch(s2_btn_class, india = paste(d$flag6_income, d$state, d$hh_type),
+                               size = paste(d$state, d$urban, d$size_grp), paste(d$state, d$urban))
+# V9: covariates of the predicted log ratio (those present in every PLFS round after 06's cleaning)
+pred_vars <- c("hh_size", "hh_head_age", "hh_head_male", "hh_head_m", "hh_head_w", "hh_head_lit",
+               "hh_head_educ_pri", "hh_head_educ_prc", "hh_head_educ_sei", "hh_head_educ_sec", "hh_head_educ_ter",
+               "hh_head_tribe", "hh_head_caste", "hh_head_back", "hh_head_msl", "hh_head_chr", "hh_head_sik",
+               "hh_sh_age0_14", "hh_sh_age65plus", "hh_sh_lit", "hh_head_wrk_salreg", "hh_head_wrk_salcas",
+               "hh_head_wrk_self", "hh_sh_wrk_salreg", "hh_sh_wrk_salcas", "hh_sh_wrk_selfem")
 # weighted mid-rank percentile of x within groups g (weights w)
 wpct <- function(x, w, g) {
   p <- numeric(length(x))
@@ -60,8 +86,19 @@ don0$log_abbr_btn <- log(don0$consumption_pc_adj + 1)
 code_chr <- function(x) as.character(as.numeric(as.character(haven::zap_labels(x))))   # "4" for state 4, whatever the type
 don0$state <- code_chr(don0$state); don0$urban <- code_chr(don0$urban)
 don0$flag6_income <- code_chr(don0$flag6_income); don0$hh_type <- code_chr(don0$hh_type)
+don0$size_grp <- size_grp(don0$hh_size)
+if (btn_band) {
+  pred_vars <- intersect(pred_vars, names(don0))
+  for (pv in pred_vars) don0[[pv]] <- as.numeric(haven::zap_labels(don0[[pv]]))
+  message("V9 predicted log ratio on: ", paste(pred_vars, collapse = ", "), " + household type")
+}
+# fill missing covariates with the donor sample's weighted mean (receivers and donors alike)
+fill_na <- function(d, ref) { for (pv in pred_vars) { m <- weighted.mean(ref[[pv]], ref$weight * ref$hh_size, na.rm = TRUE)
+                                                     d[[pv]][is.na(d[[pv]])] <- m }; d }
 
 match_cell <- function(rec, don) {
+  if (btn_band) return(list(ids = RANDwNND.hotdeck(data.rec = rec, data.don = don, match.vars = btn_vars,
+                                                   dist.fun = "Euclidean", cut.don = "min")$mtc.ids, fallback = FALSE))
   out <- tryCatch(RANDwNND.hotdeck(data.rec = rec, data.don = don, match.vars = btn_vars,
                                    dist.fun = "Mahalanobis", cut.don = "min")$mtc.ids,
                   error = function(e) NULL)
@@ -81,6 +118,12 @@ for (year in stage2_years) {
   rec0$hhb_year_btn <- 2025 - rec0$hh_head_age
   rec0$state <- code_chr(rec0$state); rec0$urban <- code_chr(rec0$urban)
   rec0$flag6_income <- code_chr(rec0$flag6_income); rec0$hh_type <- code_chr(rec0$hh_type)
+  rec0$size_grp <- size_grp(rec0$hh_size)
+  if (btn_band) {
+    miss_v <- setdiff(pred_vars, names(rec0))
+    if (length(miss_v)) stop("V9 covariates missing in PLFS ", year, ": ", paste(miss_v, collapse = ", "))
+    for (pv in pred_vars) rec0[[pv]] <- as.numeric(haven::zap_labels(rec0[[pv]]))
+  }
   if (exists("s2_receiver_keep") && length(s2_receiver_keep) > 0) rec0 <- rec0[rec0$hhid %in% s2_receiver_keep, ]
   rec0$pct_abbr_btn <- wpct(rec0$consumption_pc_adj, rec0$weight * rec0$hh_size, btn_cell(rec0))
   rownames(rec0) <- paste0("r", seq_len(nrow(rec0)))
@@ -99,6 +142,24 @@ for (year in stage2_years) {
     recv$log_abbr_btn <- pmax(pmin(lraw, don_range[2]), don_range[1])
     n_clip <- n_clip + sum(lraw != recv$log_abbr_btn)
 
+    if (btn_band) {                                    # V9: scaled match variables for this simulation
+      train <- fill_na(train, train); recv <- fill_na(recv, train)
+      f_pred <- as.formula(paste("log(ratio) ~", paste(pred_vars, collapse = " + "), "+ factor(hh_type)"))
+      fit <- lm(f_pred, data = train, weights = train$weight * train$hh_size)
+      recv$hh_type[!recv$hh_type %in% unique(train$hh_type)] <- names(which.max(table(train$hh_type)))
+      train$pred_btn <- as.numeric(predict(fit, newdata = train)); recv$pred_btn <- as.numeric(predict(fit, newdata = recv))
+      train$pred_pct <- wpct(train$pred_btn, train$weight * train$hh_size, btn_cell(train))
+      recv$pred_pct  <- wpct(recv$pred_btn, recv$weight * recv$hh_size, btn_cell(recv))
+      for (d_ in c("train", "recv")) {
+        d <- get(d_)
+        d$pa_w <- d$pct_abbr_btn * 100 * s2_btn_bandw                  # 1 percentile point = bandw SD
+        d$hh_size_z  <- (d$hh_size - mean(train$hh_size)) / sd(train$hh_size)
+        d$hhb_year_z <- (d$hhb_year_btn - mean(train$hhb_year_btn)) / sd(train$hhb_year_btn)
+        d$pred_z <- d$pred_pct / sqrt(1/12)                            # a uniform percentile in SD units
+        assign(d_, d)
+      }
+      rm(d, fit)
+    }
     cell_r <- btn_cell(recv); cell_d <- btn_cell(train)
     ids <- list()
     for (k in unique(cell_r)) {
@@ -106,7 +167,8 @@ for (year in stage2_years) {
       dk <- train[cell_d == k, , drop = FALSE]
       if (nrow(dk) == 0) {
         n_orphan <- n_orphan + nrow(rk)
-        dk <- train[train$state == rk$state[1], , drop = FALSE]
+        if (s2_btn_class == "size") dk <- train[train$state == rk$state[1] & train$size_grp == rk$size_grp[1], , drop = FALSE]
+        if (nrow(dk) == 0) dk <- train[train$state == rk$state[1], , drop = FALSE]
         if (nrow(dk) == 0) dk <- train
       }
       m <- match_cell(rk, dk)
@@ -123,7 +185,7 @@ for (year in stage2_years) {
     rm(train, recv, fused, col, mtc, ids)
   }
   saveRDS(simcons, file.path(run_path, "data", paste0("Simulations_model_match_", year, ".rds")))
-  note <- sprintf(paste0("Bhutan Opt D (match on ", s2_btn_match, ", vars ", s2_btn_vars, ", classes ", s2_btn_class, "), %d: per simulation, on average %.1f receivers clipped, %.1f in cells without donors (matched within state), %.1f in cells matched with the Euclidean fallback"),
+  note <- sprintf(paste0("Bhutan Opt D (match on ", s2_btn_match, ", vars ", s2_btn_vars, if (btn_band) paste0(" (bandw ", s2_btn_bandw, ")"), ", classes ", s2_btn_class, "), %d: per simulation, on average %.1f receivers clipped, %.1f in cells without donors (matched within state), %.1f in cells matched with the Euclidean fallback"),
                   year, n_clip / sim, n_orphan / sim, n_fallback / sim)
   message(note); cat(note, file = run_log, sep = "\n", append = TRUE)
   rm(rec0, simcons)
