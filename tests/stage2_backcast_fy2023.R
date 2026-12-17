@@ -55,7 +55,9 @@ variants <- list(
   S5or = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", stat = "representative"),
   # V8 and V9 (12-16), with one representative simulation as V7: S8ar = V8 (within household-size groups); S8br = V9 (tight rank + covariates)
   S8ar = list(dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", class = "size", stat = "representative"),
-  S8br = list(dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3, stat = "representative")
+  S8br = list(dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3, stat = "representative"),
+  # V10 (12-17): V9 within household-size groups 1-2, 3-4, 5-6, 7-8, 9+; run only if V10 passes the hold-outs
+  S10r = list(dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3, class = "size_fine", stat = "representative")
 )
 variants <- variants[names(variants) %in% .run_only]
 names(variants) <- paste0("BC_", names(variants))

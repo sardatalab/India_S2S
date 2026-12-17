@@ -19,7 +19,13 @@
 ### Diagnostic only: the baseline code path is unchanged when these options are not set.
 ### =============================================================================
 .dir      <- "backward"                                   # "forward" or "backward"
-.run_only <- c("S8bai")   # 12-17: V9 again, saving who was matched to whom (tests/stage2_diag_match.R)
+.run_only <- c("S10a")   # 12-17: V10 on the 2023-24 hold-out; then .dir <- "forward" for the 2022-23 hold-out
+# V10 (12-17) = V9 within household-size groups (1-2, 3-4, 5-6, 7-8, 9+). Written down BEFORE running:
+#   adopt V10 only if (1) it passes all of V9's criteria (hold-out intervals include 0 at all three lines; trend kept
+#   at $3.00 includes 100%; size and child gaps no larger than Stage 1's; profile gap no larger than V5's; state rank
+#   correlation >= 0.95), (2) its $4.20 error is smaller than V9's in all three hold-outs (2023-24 -0.75, CY2023
+#   -0.10, 2022-23 -1.34; single simulations), and (3) its trend kept at $3.00 is no further from 100% than V9's (106%).
+#   Otherwise V9 stays and V10 goes to the annex as tested, not adopted. No further versions in this round.
 # then: .dir <- "forward"; .run_only <- "S8ba"   # V9 on the 2022-23 hold-out (FY2022 Stage 1), a year V9 was not tuned on
 
 #--- Settings of the exercise (sections 1-3 of RUN_S2S.R, nothing is run). Names starting with a
@@ -77,7 +83,9 @@ variants  <- list(
   S8ba1 = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 1),
   S8ba5 = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 5),
   # V9 with the matched donor of each receiver saved (12-17; same draws as S8ba, diagnostic only)
-  S8bai = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3, save_ids = TRUE)
+  S8bai = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3, save_ids = TRUE),
+  # V10 (12-17): V9 within household-size groups 1-2, 3-4, 5-6, 7-8, 9+ (criteria at the top of this file)
+  S10a  = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3, class = "size_fine")
 )
 variants <- variants[names(variants) %in% .run_only]
 names(variants) <- paste0(tag, names(variants))

@@ -34,7 +34,7 @@ library(haven); library(ggplot2)
 output_root <- "C:/Users/wb587758/S2S_runs"
 review      <- "C:/Users/wb587758/OneDrive - WBG/IND/S2S/checks/tests"
 harm_ho     <- file.path(output_root, "harmonized_backward")      # copies made by the two-anchor driver
-runs <- c(V0 = "B_V0a", V3 = "B_S3a", V4 = "B_S4a", V5 = "B_S5a", V6 = "B_S5ia", V7 = "B_S5oa", V8 = "B_S8aa", V9 = "B_S8ba")
+runs <- c(V0 = "B_V0a", V3 = "B_S3a", V4 = "B_S4a", V5 = "B_S5a", V6 = "B_S5ia", V7 = "B_S5oa", V8 = "B_S8aa", V9 = "B_S8ba", V10 = "B_S10a")
 lines_pov <- c(lic = lic, lmic = lmic, umic = umic)
 ppp <- function(w) w * (12/365) / cpi21 / icp21
 

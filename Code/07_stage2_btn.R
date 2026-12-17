@@ -46,6 +46,10 @@
 ###                  (education, caste, religion, demography, work, household type), fitted on the
 ###                  simulation's donor sample; its percentile is taken within year x cell, like the
 ###                  short-answer percentile, so it carries no level across years.
+###   s2_btn_class = "size_fine" (V10, 12-17): as "size" but with groups 1-2, 3-4, 5-6, 7-8, 9+; combined with
+###                  s2_btn_vars = "band" it is V9 within household-size groups. Why: in V9's matched pairs (B_S8bai)
+###                  donors were 0.3 persons smaller than their receivers (large households matched downward), and
+###                  smaller households have higher ratios, which explains its ~0.75% ratio gap.
 ### Test option s2_receiver_keep (anchor-year hold-out, tests/stage2_two_anchors.R part a) is honoured.
 ### Output: <run_path>/data/Simulations_model_match_<year>.rds, the same format as 07 (read by 08).
 
@@ -61,9 +65,11 @@ if (btn_band && s2_btn_match != "rank") stop("s2_btn_vars = 'band' needs s2_btn_
 btn_vars <- if (btn_band) c("pa_w", "hh_size_z", "hhb_year_z", "pred_z") else
             c(if (s2_btn_match == "rank") "pct_abbr_btn" else "log_abbr_btn",
               if (s2_btn_vars == "full") c("hh_size", "hhb_year_btn"))
-size_grp <- function(n) as.character(cut(as.numeric(n), c(0, 2, 4, 6, Inf), labels = c("1-2", "3-4", "5-6", "7+")))
+size_grp <- function(n) if (s2_btn_class == "size_fine")                     # V10 (12-17): finer groups at the top
+  as.character(cut(as.numeric(n), c(0, 2, 4, 6, 8, Inf), labels = c("1-2", "3-4", "5-6", "7-8", "9+"))) else
+  as.character(cut(as.numeric(n), c(0, 2, 4, 6, Inf), labels = c("1-2", "3-4", "5-6", "7+")))
 btn_cell <- function(d) switch(s2_btn_class, india = paste(d$flag6_income, d$state, d$hh_type),
-                               size = paste(d$state, d$urban, d$size_grp), paste(d$state, d$urban))
+                               size = , size_fine = paste(d$state, d$urban, d$size_grp), paste(d$state, d$urban))
 # V9: covariates of the predicted log ratio (those present in every PLFS round after 06's cleaning)
 pred_vars <- c("hh_size", "hh_head_age", "hh_head_male", "hh_head_m", "hh_head_w", "hh_head_lit",
                "hh_head_educ_pri", "hh_head_educ_prc", "hh_head_educ_sei", "hh_head_educ_sec", "hh_head_educ_ter",
@@ -169,7 +175,7 @@ for (year in stage2_years) {
       dk <- train[cell_d == k, , drop = FALSE]
       if (nrow(dk) == 0) {
         n_orphan <- n_orphan + nrow(rk)
-        if (s2_btn_class == "size") dk <- train[train$state == rk$state[1] & train$size_grp == rk$size_grp[1], , drop = FALSE]
+        if (s2_btn_class %in% c("size", "size_fine")) dk <- train[train$state == rk$state[1] & train$size_grp == rk$size_grp[1], , drop = FALSE]
         if (nrow(dk) == 0) dk <- train[train$state == rk$state[1], , drop = FALSE]
         if (nrow(dk) == 0) dk <- train
       }

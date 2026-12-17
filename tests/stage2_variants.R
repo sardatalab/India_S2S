@@ -43,7 +43,7 @@ stage1_run <- file.path(s2s_root, "output/cy2023_forward/2026-12-04_1506_1000x10
 review    <- "C:/Users/wb587758/OneDrive - WBG/IND/S2S/checks/tests"
 nsim_test <- 20
 output_root <- "C:/Users/wb587758/S2S_runs"        # test runs are written to the laptop (P: write errors); inputs still read from P:
-run_only  <- c("S8ba")   # 12-17: V9 on the CY2023 hold-out (run code S8ba), a year V9 was not tuned on
+run_only  <- c("S10a")   # 12-17: V10 on the CY2023 hold-out (then "S10b" for the forward, only if V10 passes the hold-outs)
 # V0a ran on 12-07 (batch 2). V1a-V3a used Mahalanobis and failed in small donation cells
 # (singular covariance); they are replaced by the S variants: Euclidean on standardized variables.
 variants  <- list(
@@ -61,6 +61,9 @@ variants  <- list(
   S5ob = list(part = "b", dist = "Mahalanobis", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "only", stat = "representative"),
   # V9 (12-16): tight rank match + household size, head's age and predicted-ratio rank; one representative simulation
   S8ba = list(part = "a", dist = "Euclidean", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3, stat = "representative"),
+  # V10 (12-17): V9 within household-size groups 1-2, 3-4, 5-6, 7-8, 9+ (criteria in tests/stage2_two_anchors.R)
+  S10a = list(part = "a", dist = "Euclidean", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3, class = "size_fine", stat = "representative"),
+  S10b = list(part = "b", dist = "Euclidean", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3, class = "size_fine", stat = "representative"),
   S8bb = list(part = "b", dist = "Euclidean", extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3, stat = "representative")
 )
 path <- repo
