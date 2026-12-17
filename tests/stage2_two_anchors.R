@@ -19,7 +19,7 @@
 ### Diagnostic only: the baseline code path is unchanged when these options are not set.
 ### =============================================================================
 .dir      <- "backward"                                   # "forward" or "backward"
-.run_only <- c("S8ba1", "S8ba5")   # 12-17: V9 sensitivity, 1 percentile point = 1 and 5 SD (backward = 2023-24 hold-out)
+.run_only <- c("S8bai")   # 12-17: V9 again, saving who was matched to whom (tests/stage2_diag_match.R)
 # then: .dir <- "forward"; .run_only <- "S8ba"   # V9 on the 2022-23 hold-out (FY2022 Stage 1), a year V9 was not tuned on
 
 #--- Settings of the exercise (sections 1-3 of RUN_S2S.R, nothing is run). Names starting with a
@@ -39,9 +39,12 @@ if (dir.exists(file.path(.local_root, "harmonized"))) {
   s2s_root <- .local_root
   .m22 <- file.path(s2s_root, "output/fy2022_backcast/2026-11-25_1555_1000x100")
   .m23 <- file.path(s2s_root, "output/fy2023/2026-11-29_1441_100x0")
-  if (file.exists(file.path(.m22, "tables", "table 2 gini.csv"))) run22 <- .m22   # otherwise P: as above
+  if (file.exists(file.path(.m22, "tables", "table 2 poverty.csv"))) run22 <- .m22   # otherwise P: as above
   if (file.exists(file.path(.m23, "tables", "table 2 poverty.csv"))) run23 <- .m23
   message("Reading inputs from the local mirror: ", s2s_root)
+  # 01_setup.R only checks that the exercise's harmonized folder exists; this driver reads the harmonized files
+  # from its own copies (t_harm), so an empty folder is enough when the mirror lacks it (e.g. FY2022)
+  dir.create(file.path(s2s_root, "harmonized", harmonized_folder), recursive = TRUE, showWarnings = FALSE)
 }
 if (.dir == "forward") {
   target_year <- 2023; stage1_run <- run22; other_run <- run23; target_folder <- "FY2022_T5"; tag <- "F_"
@@ -72,7 +75,9 @@ variants  <- list(
   S8ba  = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3),
   # V9 sensitivity to its one tuning setting (12-17): how many SD one percentile point of the short-answer rank counts for
   S8ba1 = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 1),
-  S8ba5 = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 5)
+  S8ba5 = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 5),
+  # V9 with the matched donor of each receiver saved (12-17; same draws as S8ba, diagnostic only)
+  S8bai = list(part = "a", dist = "Euclidean",   extra = character(0), transfer = "ratio", method = "btn", match = "rank", vars = "band", bandw = 3, save_ids = TRUE)
 )
 variants <- variants[names(variants) %in% .run_only]
 names(variants) <- paste0(tag, names(variants))
@@ -107,7 +112,8 @@ if (length(miss)) message("Variables in the anchor file but not in the other yea
 # Benchmarks for the other year
 tA <- read.csv(file.path(stage1_run, "tables", "table 2 poverty.csv"))
 tT <- read.csv(file.path(other_run, "tables", "table 2 poverty.csv"))
-gT <- read.csv(file.path(other_run, "tables", "table 2 gini.csv"))
+gT <- tryCatch(read.csv(file.path(other_run, "tables", "table 2 gini.csv")),   # used only by part f (other-year Gini)
+               error = function(e) { message("table 2 gini.csv not found in ", other_run, ": other-year Gini left empty"); NULL })
 bench_s1_T   <- 100 * unlist(tT[tT$survey == "PLFS", c("povlic", "povlmic", "povumic")])
 bench_hces_T <- 100 * unlist(tT[tT$survey == "HCES", c("povlic", "povlmic", "povumic")])
 hcesA        <- unlist(tA[tA$survey == "HCES", c("povlic", "povlmic", "povumic")])
@@ -136,6 +142,7 @@ for (v in names(variants)) {
   s2_btn_vars  <- if (is.null(o$vars)) "full" else o$vars
   s2_btn_class <- if (is.null(o$class)) "state_urban" else o$class
   s2_btn_bandw <- if (is.null(o$bandw)) 3 else o$bandw
+  s2_btn_save_ids <- isTRUE(o$save_ids)
   if (btn) test_note <- paste0("part ", o$part, "; Bhutan Opt D (Code/07_stage2_btn.R), match on ", s2_btn_match, ", vars ", s2_btn_vars, ", classes ", s2_btn_class, "; Stage 1 from ", basename(stage1_run))
   nsim2 <- nsim_test
   s2_dist <- o$dist; s2_transfer <- o$transfer; X.mtc2 <- c(X.mtc2_base, o$extra)
@@ -146,7 +153,14 @@ for (v in names(variants)) {
   #--- run folder, logs, packages (01), and the Stage 1 of the baseline
   code("01_setup.R")
   harmonized_path <- t_harm                                      # the local copies (see above)
-  file.copy(file.path(stage1_run, "data", paste0("Imputed_PLFS_", yy, "_match.dta")), file.path(run_path, "data"))
+  s1_file <- file.path(stage1_run, "data", paste0("Imputed_PLFS_", yy, "_match.dta"))
+  if (!file.exists(s1_file)) {                    # offline: the same Stage 1 file, copied by an earlier test run
+    cand <- list.files(output_root, pattern = paste0("^Imputed_PLFS_", yy, "_match\\.dta$"), recursive = TRUE, full.names = TRUE)
+    cand <- cand[grepl(paste0("/", if (.dir == "forward") "fy2022_backcast" else "fy2023", "/"), cand)]
+    if (!length(cand)) stop("Stage 1 file not found: ", s1_file, " (and no copy under ", output_root, "; connect to P: or pull it with tests/offline_mirror.R)")
+    s1_file <- cand[1]; message("Stage 1 file from an earlier test run: ", s1_file)
+  }
+  file.copy(s1_file, file.path(run_path, "data"))
   compute_r_squared <- function(actual, predicted) {          # as in 03_stage1_simulation.R
     1 - sum((actual - predicted)^2) / sum((actual - mean(actual))^2)
   }
@@ -204,7 +218,7 @@ for (v in names(variants)) {
         row$ratio_iqr_benchmark <- diff(wq(d$truth / d$consumption_pc_adj, d$pop_wgt, c(.25, .75)))
       } else {
         row$benchmark <- bench_s1_T; row$benchmark_is <- paste0("Stage 1 of the ", target_year, " round (PLFS imputed from its own HCES)")
-        row$gini_benchmark <- 100 * gT$gini[gT$survey == "PLFS"]; row$corr_log_median_truth <- NA
+        row$gini_benchmark <- if (is.null(gT)) NA else 100 * gT$gini[gT$survey == "PLFS"]; row$corr_log_median_truth <- NA
         row$ratio_iqr_benchmark <- NA
       }
       row$direction <- .dir; row$hces_other_year <- bench_hces_T; row$plfs_only_other_year <- bench_only_T

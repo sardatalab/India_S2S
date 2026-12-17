@@ -55,6 +55,7 @@ if (!exists("s2_btn_match")) s2_btn_match <- "level"
 if (!exists("s2_btn_vars"))  s2_btn_vars  <- "full"
 if (!exists("s2_btn_class")) s2_btn_class <- "state_urban"
 if (!exists("s2_btn_bandw")) s2_btn_bandw <- 3
+if (!exists("s2_btn_save_ids")) s2_btn_save_ids <- FALSE   # test option (12-17): save who was matched to whom
 btn_band <- s2_btn_vars == "band"
 if (btn_band && s2_btn_match != "rank") stop("s2_btn_vars = 'band' needs s2_btn_match = 'rank'")
 btn_vars <- if (btn_band) c("pa_w", "hh_size_z", "hhb_year_z", "pred_z") else
@@ -129,6 +130,7 @@ for (year in stage2_years) {
   rownames(rec0) <- paste0("r", seq_len(nrow(rec0)))
   simcons <- data.frame(hhid = rec0$hhid)
   n_clip <- n_orphan <- n_fallback <- 0
+  if (s2_btn_save_ids) matches <- list()
 
   for (j in seq_len(sim)) {
     set.seed(seed + j)
@@ -178,6 +180,14 @@ for (year in stage2_years) {
     mtc <- do.call(rbind, ids)
     mtc <- mtc[order(match(mtc[, 1], rownames(recv))), , drop = FALSE]
     fused <- create.fused(data.rec = recv, data.don = train, mtc.ids = mtc, z.vars = "ratio")
+    if (s2_btn_save_ids) {                   # test option: receiver, donor and their matching variables (no welfare)
+      ir <- match(mtc[, 1], rownames(recv)); id <- match(mtc[, 2], rownames(train))
+      matches[[j]] <- data.frame(sim = j, rec_hhid = recv$hhid[ir], don_hhid = train$hhid[id],
+        rec_pct = recv$pct_abbr_btn[ir], don_pct = train$pct_abbr_btn[id],
+        rec_size = recv$hh_size[ir], don_size = train$hh_size[id],
+        rec_age = recv$hh_head_age[ir], don_age = train$hh_head_age[id],
+        rec_pred_pct = if (btn_band) recv$pred_pct[ir] else NA, don_pred_pct = if (btn_band) train$pred_pct[id] else NA)
+    }
     fused$mpce_sp_def_ind <- fused$ratio * fused$consumption_pc_adj   # original (unclipped) scale
     col <- fused[, c("hhid", "mpce_sp_def_ind")]
     names(col)[2] <- paste0("mpce_sp_def_ind_", j)
@@ -185,6 +195,7 @@ for (year in stage2_years) {
     rm(train, recv, fused, col, mtc, ids)
   }
   saveRDS(simcons, file.path(run_path, "data", paste0("Simulations_model_match_", year, ".rds")))
+  if (s2_btn_save_ids) saveRDS(do.call(rbind, matches), file.path(run_path, "data", paste0("Matches_", year, ".rds")))
   note <- sprintf(paste0("Bhutan Opt D (match on ", s2_btn_match, ", vars ", s2_btn_vars, if (btn_band) paste0(" (bandw ", s2_btn_bandw, ")"), ", classes ", s2_btn_class, "), %d: per simulation, on average %.1f receivers clipped, %.1f in cells without donors (matched within state), %.1f in cells matched with the Euclidean fallback"),
                   year, n_clip / sim, n_orphan / sim, n_fallback / sim)
   message(note); cat(note, file = run_log, sep = "\n", append = TRUE)

@@ -28,7 +28,13 @@ files <- c(
   "output/fy2023/2026-11-29_1441_100x0/data/Imputed_PLFS_23_match.dta",
   "output/fy2023/2026-11-29_1441_100x0/tables/table 2 poverty.csv",
   "output/fy2023/2026-11-29_1441_100x0/tables/table 2 gini.csv",
-  "output/fy2022_backcast/2026-11-25_1555_1000x100/tables/table 2 poverty.csv"
+  "output/fy2022_backcast/2026-11-25_1555_1000x100/tables/table 2 poverty.csv",
+  # two anchors, forward (FY2022 anchor, 2022-23 hold-out), added 12-17
+  "output/fy2022_backcast/2026-11-25_1555_1000x100/tables/table 2 gini.csv",
+  "output/fy2022_backcast/2026-11-25_1555_1000x100/data/Imputed_PLFS_22_match.dta",
+  "harmonized/FY2022/IND_2022_PLFS_v01_M_v01_A_s2s_PLFS_to_PLFS.dta",
+  "harmonized/FY2022/HCES22_s2s.dta",
+  "harmonized/FY2022_T5/IND_2023_PLFS_v01_M_v01_A_s2s_PLFS_to_PLFS.dta"
 )
 
 if (.mode == "pull") {
