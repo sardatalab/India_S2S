@@ -18,7 +18,7 @@
 ### HOW TO RUN: set .dir and .run_only on the first lines, fresh R session, Source. ~1-1.5 h per variant run.
 ### Diagnostic only: the baseline code path is unchanged when these options are not set.
 ### =============================================================================
-.dir      <- "backward"                                   # "forward" or "backward"
+.dir      <- "forward"                                   # "forward" or "backward"
 .run_only <- c("S10a")   # 12-17: V10 on the 2023-24 hold-out; then .dir <- "forward" for the 2022-23 hold-out
 # V10 (12-17) = V9 within household-size groups (1-2, 3-4, 5-6, 7-8, 9+). Written down BEFORE running:
 #   adopt V10 only if (1) it passes all of V9's criteria (hold-out intervals include 0 at all three lines; trend kept
